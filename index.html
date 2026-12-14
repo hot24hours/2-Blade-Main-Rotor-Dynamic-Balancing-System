@@ -3,46 +3,40 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AIRVIB 兩片式主旋翼動平衡分析系統</title>
+    <title>AIRVIB 兩片式主旋翼動平衡分析系統 (Pro v2.1)</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- D3.js v7 -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
     <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
     
     <script>
         tailwind.config = {
             theme: {
                 extend: {
-                    colors: {
-                        brand: {
-                            50: '#f0f9ff',
-                            100: '#e0f2fe',
-                            500: '#0284c7',
-                            600: '#0369a1',
-                            700: '#075985',
-                            900: '#0c4a6e',
-                        }
-                    },
                     fontFamily: {
-                        sans: ['Inter', 'system-ui', 'sans-serif'],
-                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
                     }
                 }
             }
         }
     </script>
     <style>
-        body { background-color: #f8fafc; color: #0f172a; }
+        body { background-color: #f1f5f9; color: #0f172a; }
         
         @page {
-            size: portrait;
-            margin: 8mm 10mm; /* Hides default browser header (date/title) and footer (URL/file path) */
+            size: A4 portrait;
+            margin: 8mm 10mm;
         }
 
         @media print {
             html, body {
+                width: 210mm;
+                height: 297mm;
                 margin: 0 !important;
                 padding: 0 !important;
                 background: white !important;
@@ -52,270 +46,334 @@
             }
             .no-print { display: none !important; }
             .print-only { display: block !important; }
-            .page-break { page-break-before: always; }
             .badge-blink { animation: none !important; opacity: 1 !important; }
+            .pulse-ring { animation: none !important; }
         }
         .print-only { display: none; }
-        canvas { touch-action: none; }
         
-        /* Blinking animation for PASS / FAIL badges */
         @keyframes statusBlink {
             0%, 100% { opacity: 1; }
-            50% { opacity: 0.25; }
+            50% { opacity: 0.3; }
         }
         .badge-blink {
-            animation: statusBlink 1.2s infinite ease-in-out;
+            animation: statusBlink 1.3s infinite ease-in-out;
+        }
+
+        @keyframes radarPulse {
+            0% { transform: scale(1); opacity: 0.75; }
+            70% { transform: scale(1.85); opacity: 0; }
+            100% { transform: scale(1.85); opacity: 0; }
+        }
+        .pulse-ring {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: radarPulse 2s infinite ease-out;
         }
         
-        /* Custom UI focus transitions */
         input:focus, select:focus {
             outline: none;
             border-color: #0284c7;
-            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16);
         }
     </style>
 </head>
 <body class="min-h-screen font-sans antialiased text-slate-800">
 
-    <!-- Header Navigation Bar -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 no-print shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-50 no-print shadow-md">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
             <div class="flex items-center space-x-3">
-                <div class="p-2.5 bg-slate-900 text-white rounded-xl shadow">
-                    <i class="fa-solid fa-helicopter text-xl"></i>
+                <div class="p-2 bg-sky-500/20 border border-sky-400/30 text-sky-400 rounded-lg flex items-center justify-center">
+                    <i data-lucide="fan" class="w-5 h-5"></i>
                 </div>
                 <div>
-                    <h1 class="font-bold text-lg text-slate-900 leading-tight tracking-tight">AIRVIB 兩片式主旋翼動平衡分析儀</h1>
-                    <p class="text-xs text-slate-500 font-medium">2-Blade Main Rotor Dynamic Balancing System</p>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">AIRVIB 兩片式主旋翼動平衡分析系統</h1>
+                        <span class="text-[10px] font-bold bg-sky-500/20 text-sky-300 px-2 py-0.5 rounded border border-sky-400/30">PRO v2.1</span>
+                    </div>
                 </div>
             </div>
-            <div class="flex items-center space-x-3">
-                <button onclick="resetData()" class="px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors flex items-center gap-1.5 border border-slate-200">
-                    <i class="fa-solid fa-rotate-left text-slate-500"></i> 重置數據
+            <div class="flex items-center space-x-2.5">
+                <span class="hidden md:inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded-md border border-slate-700">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i> 離線自動暫存已啟用
+                </span>
+                <button onclick="resetAllData()" class="px-3 py-1.5 text-xs font-semibold bg-slate-800 hover:bg-red-950/80 text-slate-200 hover:text-red-300 border border-slate-700 hover:border-red-800 rounded-lg transition-colors flex items-center gap-1.5">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> 重置數據
                 </button>
-                <button onclick="exportReport()" class="px-4 py-2 text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-lg shadow-sm transition-all flex items-center gap-2">
-                    <i class="fa-solid fa-file-pdf"></i> 報表匯出 / 列印
+                <button onclick="exportReport()" class="px-3.5 py-1.5 text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 rounded-lg shadow-sm transition-all flex items-center gap-1.5">
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i> 匯出 A4 報表
                 </button>
             </div>
         </div>
     </header>
 
-    <!-- Main Container -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Main Cockpit Container -->
+    <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-5 no-print">
 
-        <!-- Top Section: Integrated Helicopter & Accelerometer Orientation Diagram -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col items-center no-print">
-            <div class="w-full flex flex-wrap items-center justify-between gap-3 mb-3 pb-2 border-b border-slate-100">
+        <!-- Aircraft & Inspection Metadata Bar -->
+        <section class="bg-white border border-slate-200/90 rounded-xl px-4 py-3 shadow-xs flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-2 text-xs font-bold text-slate-700">
+                <i data-lucide="plane" class="w-4 h-4 text-sky-600"></i>
+                <span>航機與試車基本資料</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-grow max-w-3xl">
                 <div class="flex items-center gap-2">
-                    <div class="p-1.5 bg-sky-100 text-sky-700 rounded-lg">
-                        <i class="fa-solid fa-arrows-spin text-sm"></i>
-                    </div>
-                    <span class="text-sm font-bold text-slate-900">主旋翼與加速計方位示意圖</span>
+                    <label for="meta_aircraft" class="text-xs font-semibold text-slate-500 whitespace-nowrap">機號 ID</label>
+                    <input type="text" id="meta_aircraft" value="" oninput="saveStateToStorage()" placeholder="例如: N-8822B" class="bg-slate-50 border border-slate-200 text-slate-900 rounded-lg px-2.5 py-1.5 w-full text-xs font-mono font-semibold">
                 </div>
-                
-                <div class="flex items-center gap-4 text-xs font-semibold">
-                    <!-- Rotor Direction Select -->
-                    <div class="flex items-center gap-1.5">
-                        <label for="rotor_direction" class="text-slate-600">主旋翼旋向:</label>
-                        <select id="rotor_direction" onchange="updateDiagrams()" class="border border-slate-300 rounded-md px-2.5 py-1 bg-slate-50 font-bold text-slate-800 cursor-pointer">
-                            <option value="CCW" selected>逆時針 CCW</option>
-                            <option value="CW">順時針 CW</option>
-                        </select>
-                    </div>
-                    
-                    <!-- Accelerometer Orientation Select -->
-                    <div class="flex items-center gap-1.5">
-                        <label for="acc_orientation" class="text-slate-600">加速計旋轉角度:</label>
-                        <select id="acc_orientation" onchange="updateDiagrams()" class="border border-slate-300 rounded-md px-2.5 py-1 bg-slate-50 font-bold text-slate-800 cursor-pointer">
-                            <option value="0" selected>0°</option>
-                            <option value="90">90°</option>
-                            <option value="180">180°</option>
-                            <option value="270">270°</option>
-                        </select>
-                    </div>
+                <div class="flex items-center gap-2">
+                    <label for="meta_date" class="text-xs font-semibold text-slate-500 whitespace-nowrap">日期 Date</label>
+                    <input type="date" id="meta_date" value="" oninput="saveStateToStorage()" class="bg-slate-50 border border-slate-200 text-slate-900 rounded-lg px-2.5 py-1.5 w-full text-xs font-mono font-semibold">
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="meta_tech" class="text-xs font-semibold text-slate-500 whitespace-nowrap">工程師 Tech</label>
+                    <input type="text" id="meta_tech" value="" oninput="saveStateToStorage()" placeholder="簽署姓名" class="bg-slate-50 border border-slate-200 text-slate-900 rounded-lg px-2.5 py-1.5 w-full text-xs font-semibold">
                 </div>
             </div>
+        </section>
 
-            <!-- Combined Interactive Canvas -->
-            <div class="w-full aspect-[16/9] max-h-[500px] flex items-center justify-center bg-slate-50/80 rounded-xl border border-slate-100 overflow-hidden">
-                <canvas id="combinedCanvas" width="900" height="550" class="w-full h-full object-contain"></canvas>
-            </div>
-        </div>
-
-        <!-- Middle Section: Inputs and Dynamic Solution Plot Cards -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 no-print">
+        <!-- Primary 12-Column Cockpit Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             
-            <!-- Left Panel: Measurement & Trial Inputs -->
-            <div class="lg:col-span-5 space-y-4">
-                <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                            <i class="fa-solid fa-sliders text-sky-600"></i> AIRVIB 量測數據與添加試重
-                        </h2>
-                        <span class="text-[11px] text-slate-400 font-mono">1H~12H / IPS</span>
-                    </div>
-
-                    <!-- Metadata Input Fields (Moved to Top Row) -->
-                    <div class="grid grid-cols-3 gap-3 text-xs pb-1">
-                        <div>
-                            <span class="text-[11px] font-semibold text-slate-600 block mb-1">直升機機號 ID</span>
-                            <input type="text" id="meta_aircraft" value="" placeholder="例如: N-8822B" class="bg-slate-50 border border-slate-200 text-slate-800 rounded-md px-2.5 py-1.5 w-full text-xs font-medium">
+            <!-- Left Column (5 Cols): Rotor Orientation Diagram + Step-by-Step Inputs -->
+            <div class="lg:col-span-5 flex flex-col gap-5">
+                
+                <!-- Card 1: Rotor & Accelerometer Azimuth Diagram -->
+                <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-100">
+                        <div class="flex items-center gap-1.5">
+                            <i data-lucide="compass" class="w-4 h-4 text-sky-600"></i>
+                            <span class="text-xs font-bold text-slate-900">主旋翼基準與加速計方位</span>
                         </div>
-                        <div>
-                            <span class="text-[11px] font-semibold text-slate-600 block mb-1">測試日期 Date</span>
-                            <input type="date" id="meta_date" value="" class="bg-slate-50 border border-slate-200 text-slate-800 rounded-md px-2.5 py-1.5 w-full text-xs font-medium">
-                        </div>
-                        <div>
-                            <span class="text-[11px] font-semibold text-slate-600 block mb-1">工程師 Tech</span>
-                            <input type="text" id="meta_tech" value="" placeholder="工程師簽名" class="bg-slate-50 border border-slate-200 text-slate-800 rounded-md px-2.5 py-1.5 w-full text-xs font-medium">
+                        <div class="flex items-center gap-2 text-[11px] font-semibold">
+                            <select id="rotor_direction" onchange="handleConfigChange()" title="主旋翼旋向" class="border border-slate-200 rounded-md px-2 py-1 bg-slate-50 font-bold text-slate-800 cursor-pointer">
+                                <option value="CCW" selected>逆時針 CCW</option>
+                                <option value="CW">順時針 CW</option>
+                            </select>
+                            <select id="acc_orientation" onchange="handleConfigChange()" title="加速計安裝方位角" class="border border-slate-200 rounded-md px-2 py-1 bg-slate-50 font-bold text-slate-800 cursor-pointer">
+                                <option value="0" selected>加速計 0° (機頭)</option>
+                                <option value="90">加速計 90° (右側)</option>
+                                <option value="180">加速計 180° (機尾)</option>
+                                <option value="270">加速計 270° (左側)</option>
+                            </select>
                         </div>
                     </div>
-                    
-                    <div class="grid grid-cols-1 gap-4">
-                        <!-- 1st Rotation -->
-                        <div class="bg-slate-50/80 p-4 rounded-xl border border-slate-200/80 space-y-3">
-                            <div class="flex justify-between items-center border-b border-slate-200/60 pb-2">
-                                <span class="text-xs font-bold text-slate-800">1st Rotation</span>
-                                <span class="text-[10px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-semibold">初始測試 - 配重歸零</span>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">振幅 Peak (IPS)</label>
-                                    <input type="number" id="run1_ips" step="0.01" value="" placeholder="輸入振幅" oninput="calculateBalancing()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-mono text-sm">
-                                </div>
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">相位 Phase (Clock H)</label>
-                                    <div class="relative">
-                                        <input type="text" id="run1_clock" value="" oninput="handleClockInput('run1')" placeholder="例如: 10h, 1h20" class="w-full bg-white border border-slate-300 rounded-lg pl-3 pr-12 py-2 text-slate-900 font-mono text-sm">
-                                        <span id="run1_deg_display" class="absolute right-2.5 top-2.5 text-xs font-mono font-bold text-sky-600">--</span>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">對角相位 (180°)</label>
-                                    <div class="w-full bg-slate-100/90 border border-slate-300 rounded-lg px-3 py-2 font-mono text-sm flex items-center justify-between select-all">
-                                        <span id="run1_opp_clock" class="font-bold text-slate-800">--</span>
-                                        <span id="run1_opp_deg" class="text-xs font-bold text-sky-600">--</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
 
-                        <!-- Trial Mass -->
-                        <div class="bg-sky-50/50 p-4 rounded-xl border border-sky-100 space-y-3">
-                            <div class="flex justify-between items-center border-b border-sky-200/60 pb-2">
-                                <span class="text-xs font-bold text-sky-900">Trial Mass (添加試重)</span>
-                                <span class="text-[10px] bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded font-semibold">反向配重</span>
-                            </div>
-                            <div class="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-sky-800 mb-1">質量 Mass (g)</label>
-                                    <input type="number" id="trial_mass" step="0.1" value="" placeholder="輸入質量" oninput="calculateBalancing()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-mono text-sm">
-                                </div>
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-sky-800 mb-1">位置 (Clock H)</label>
-                                    <div class="relative">
-                                        <input type="text" id="trial_clock" value="" oninput="handleClockInput('trial')" placeholder="例如: 4h" class="w-full bg-white border border-slate-300 rounded-lg pl-3 pr-14 py-2 text-slate-900 font-mono text-sm">
-                                        <span id="trial_deg_display" class="absolute right-2.5 top-2.5 text-xs font-mono font-bold text-sky-600">--</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 2nd Rotation -->
-                        <div class="bg-slate-50/80 p-4 rounded-xl border border-slate-200/80 space-y-3">
-                            <div class="flex justify-between items-center border-b border-slate-200/60 pb-2">
-                                <span class="text-xs font-bold text-slate-800">2nd Rotation (帶試重旋轉)</span>
-                                <span class="text-[10px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded font-semibold">計算靈敏度質量</span>
-                            </div>
-                            <div class="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">振幅 Peak (IPS)</label>
-                                    <input type="number" id="run2_ips" step="0.01" value="" placeholder="輸入振幅" oninput="calculateBalancing()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-mono text-sm">
-                                </div>
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">相位 Phase (Clock H)</label>
-                                    <div class="relative">
-                                        <input type="text" id="run2_clock" value="" oninput="handleClockInput('run2')" placeholder="例如: 2h" class="w-full bg-white border border-slate-300 rounded-lg pl-3 pr-14 py-2 text-slate-900 font-mono text-sm">
-                                        <span id="run2_deg_display" class="absolute right-2.5 top-2.5 text-xs font-mono font-bold text-sky-600">--</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="w-full bg-slate-50/90 rounded-xl border border-slate-100 flex items-center justify-center py-1">
+                        <svg id="combinedSvg" viewBox="0 0 560 440" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision" class="w-full h-[310px]"></svg>
+                    </div>
+                    <div class="mt-2 flex items-center justify-between text-[11px] text-slate-500 px-1">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-sky-600 inline-block"></span><b>Blade B:</b> 預設 0° (機頭)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-red-600 inline-block"></span><b>Blade A:</b> 預設 180° (機尾)</span>
                     </div>
                 </div>
 
-                <!-- Solution Result Output Card -->
-                <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Calculated Correction Solution (分析解算結果)</h3>
-                    
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div class="bg-emerald-50/60 p-3.5 rounded-xl border border-emerald-100">
-                            <span class="text-[11px] font-semibold text-emerald-800 block mb-1">建議修正質量 (Correction Mass)</span>
-                            <div class="flex items-baseline gap-1">
-                                <span id="res_corr_mass" class="text-xl font-black text-emerald-600 font-mono">--</span>
-                                <span class="text-xs font-bold text-emerald-700">g</span>
-                            </div>
+                <!-- Card 2: Step-by-Step Measurement & Trial Mass Inputs -->
+                <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex-grow flex flex-col justify-between space-y-3.5">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                        <h2 class="text-xs font-bold text-slate-900 flex items-center gap-1.5 uppercase tracking-wide">
+                            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-sky-600"></i> AIRVIB 量測與試重輸入
+                        </h2>
+                        <span class="text-[10px] text-slate-400 font-mono">支援 10h / 10.5 / 300°</span>
+                    </div>
+
+                    <!-- Step 1: 1st Rotation -->
+                    <div class="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/80 border-l-4 border-l-red-500 space-y-2.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                                <span class="w-4 h-4 rounded-full bg-red-600 text-white text-[10px] flex items-center justify-center font-mono">1</span>
+                                1st Rotation (初始振動量測)
+                            </span>
+                            <span class="text-[10px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded border border-red-200">基準點 Pt 1</span>
                         </div>
-                        <div class="bg-sky-50/60 p-3.5 rounded-xl border border-sky-100">
-                            <span class="text-[11px] font-semibold text-sky-800 block mb-1">修正配重安裝方位 (Target Location)</span>
-                            <div class="flex items-baseline gap-1">
-                                <span id="res_final_location" class="text-lg font-black text-sky-600 font-mono">--</span>
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <div>
+                                <label for="run1_ips" class="block text-[11px] font-semibold text-slate-600 mb-1">振幅 (IPS)</label>
+                                <input type="number" id="run1_ips" step="0.01" min="0" value="" placeholder="IPS" oninput="calculateBalancing()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-900 font-mono text-sm font-bold">
                             </div>
-                        </div>
-                        <div class="bg-amber-50/70 p-3.5 rounded-xl border border-amber-200/80">
-                            <span class="text-[11px] font-semibold text-amber-900 block mb-1">系統質量靈敏度 (Sensitivity)</span>
-                            <div class="flex items-baseline gap-1">
-                                <span id="res_mass_sensitivity" class="text-xl font-black text-amber-600 font-mono">--</span>
-                                <span class="text-[11px] font-bold text-amber-700">g/IPS</span>
+                            <div>
+                                <label for="run1_clock" class="block text-[11px] font-semibold text-slate-600 mb-1">相位 Phase</label>
+                                <div class="relative">
+                                    <input type="text" id="run1_clock" value="" oninput="handleClockInput('run1')" placeholder="10h" class="w-full bg-white border border-slate-300 rounded-lg pl-2.5 pr-10 py-1.5 text-slate-900 font-mono text-sm font-bold">
+                                    <span id="run1_deg_display" class="absolute right-2 top-2 text-[11px] font-mono font-bold text-sky-600">--</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">對角 (180°)</label>
+                                <div class="w-full bg-slate-100 border border-slate-200 rounded-lg px-2 py-1.5 font-mono text-xs flex items-center justify-between h-[34px]">
+                                    <span id="run1_opp_clock" class="font-bold text-slate-800">--</span>
+                                    <span id="run1_opp_deg" class="text-[11px] font-bold text-sky-600">--</span>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="mt-4 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-xs font-mono text-slate-600">
-                        <div>Move Line: <b id="res_vector_len" class="text-slate-900">--</b></div>
-                        <div>Ideal Line: <b id="res_ideal_len" class="text-slate-900">--</b></div>
-                        <div>Angle Shift: <b id="res_corr_angle" class="text-slate-900">--</b></div>
+                    <!-- Step 2: Trial Mass -->
+                    <div class="bg-sky-50/40 p-3.5 rounded-xl border border-sky-200/70 border-l-4 border-l-sky-500 space-y-2.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold text-sky-950 flex items-center gap-1.5">
+                                <span class="w-4 h-4 rounded-full bg-sky-600 text-white text-[10px] flex items-center justify-center font-mono">2</span>
+                                Trial Mass (添加試重設定)
+                            </span>
+                            <span class="text-[10px] font-bold text-sky-700 bg-sky-100 px-2 py-0.5 rounded">已知激振質量</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="trial_mass" class="block text-[11px] font-semibold text-sky-900 mb-1">質量 Mass (g)</label>
+                                <input type="number" id="trial_mass" step="0.1" min="0" value="" placeholder="grams" oninput="calculateBalancing()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-900 font-mono text-sm font-bold">
+                            </div>
+                            <div>
+                                <label for="trial_clock" class="block text-[11px] font-semibold text-sky-900 mb-1">安裝位置 (Clock/Deg)</label>
+                                <div class="relative">
+                                    <input type="text" id="trial_clock" value="" oninput="handleClockInput('trial')" placeholder="例如: 4h" class="w-full bg-white border border-slate-300 rounded-lg pl-2.5 pr-10 py-1.5 text-slate-900 font-mono text-sm font-bold">
+                                    <span id="trial_deg_display" class="absolute right-2 top-2 text-[11px] font-mono font-bold text-sky-600">--</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: 2nd Rotation -->
+                    <div class="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/80 border-l-4 border-l-blue-600 space-y-2.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                                <span class="w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-mono">3</span>
+                                2nd Rotation (帶試重試車)
+                            </span>
+                            <span class="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">影響係數 Pt 2</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="run2_ips" class="block text-[11px] font-semibold text-slate-600 mb-1">振幅 (IPS)</label>
+                                <input type="number" id="run2_ips" step="0.01" min="0" value="" placeholder="IPS" oninput="calculateBalancing()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-900 font-mono text-sm font-bold">
+                            </div>
+                            <div>
+                                <label for="run2_clock" class="block text-[11px] font-semibold text-slate-600 mb-1">相位 Phase</label>
+                                <div class="relative">
+                                    <input type="text" id="run2_clock" value="" oninput="handleClockInput('run2')" placeholder="例如: 2h" class="w-full bg-white border border-slate-300 rounded-lg pl-2.5 pr-10 py-1.5 text-slate-900 font-mono text-sm font-bold">
+                                    <span id="run2_deg_display" class="absolute right-2 top-2 text-[11px] font-mono font-bold text-sky-600">--</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Right Panel: High Res AIRVIB Polar Vector Chart Plot -->
-            <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col items-center">
-                <div class="w-full flex justify-between items-center mb-2 pb-2 border-b border-slate-100">
-                    <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                        <i class="fa-solid fa-chart-pie text-sky-600"></i> AIRVIB Universal Polar Chart
-                    </h3>
-                    <div class="flex flex-wrap items-center gap-2.5 text-xs font-bold">
-                        <span class="text-red-600 flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-600"></span> Pt 1</span>
-                        <span class="text-blue-600 flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span> Pt 2</span>
-                        <span class="text-orange-600 flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-600"></span> Pt 3</span>
-                        <span class="text-purple-600 flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span> Pt 4</span>
-                        <span class="text-emerald-600 flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Pt 5</span>
+            <!-- Right Column (7 Cols): Polar Vector Chart + Horizontal KPI Solution Cards -->
+            <div class="lg:col-span-7 flex flex-col gap-5">
+                
+                <!-- Card 3: High-Resolution Lossless Vector Polar Chart -->
+                <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex-grow flex flex-col">
+                    <div class="w-full flex flex-wrap justify-between items-center gap-2 pb-2.5 mb-2 border-b border-slate-100">
+                        <h3 class="text-xs font-bold text-slate-900 flex items-center gap-1.5 uppercase tracking-wide">
+                            <i data-lucide="target" class="w-4 h-4 text-sky-600"></i> AIRVIB Universal Polar Vector Chart
+                        </h3>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <div class="flex items-center gap-2 text-[11px] font-bold">
+                                <span class="text-red-600 flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-600"></span>Pt 1</span>
+                                <span class="text-blue-600 flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-600"></span>Pt 2</span>
+                                <span class="text-orange-600 flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-orange-600"></span>Pt 3</span>
+                                <span class="text-purple-600 flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-purple-600"></span>Pt 4</span>
+                                <span class="text-emerald-600 flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-600"></span>Pt 5</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 border-l border-slate-200 pl-2.5">
+                                <button onclick="downloadPolarSVG()" title="下載無失真 SVG 向量圖" class="px-2 py-1 text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded border border-slate-300 transition-colors">
+                                    SVG
+                                </button>
+                                <button onclick="downloadPolarHighResPNG()" title="匯出 600 DPI (2400x2400px) 超高解析度 PNG" class="px-2 py-1 text-[11px] font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 rounded border border-sky-300 transition-colors">
+                                    600 DPI PNG
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="w-full flex-grow flex justify-center items-center overflow-hidden">
+                        <svg id="polarSvg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision" class="w-full h-full max-h-[530px]"></svg>
                     </div>
                 </div>
 
-                <!-- Increased Internal Resolution Canvas & Enlarged Viewport -->
-                <div class="w-full flex-grow min-h-[500px] flex justify-center items-center overflow-hidden py-2">
-                    <canvas id="polarChart" width="1200" height="1200" class="w-full h-full object-contain max-h-[650px]"></canvas>
+                <!-- Card 4: Horizontal 3-Column KPI Solution Dashboard -->
+                <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                            <i data-lucide="calculator" class="w-4 h-4 text-emerald-600"></i> 分析解算與配重施工建議 (Correction Solution)
+                        </h3>
+                        <div class="flex items-center gap-3 text-[11px] font-mono text-slate-500">
+                            <span>Move: <b id="res_vector_len" class="text-slate-900">--</b></span>
+                            <span>Ideal: <b id="res_ideal_len" class="text-slate-900">--</b></span>
+                            <span>Shift: <b id="res_corr_angle" class="text-purple-700">--</b></span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <!-- KPI 1: Mode A (Remove Trial Mass) -->
+                        <div class="bg-emerald-50/80 p-3.5 rounded-xl border border-emerald-200 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-[11px] font-bold text-emerald-900">模式 A：移除試重安裝</span>
+                                <span class="text-[9.5px] font-extrabold bg-emerald-600 text-white px-1.5 py-0.5 rounded">標準解</span>
+                            </div>
+                            <div class="my-1">
+                                <span id="res_corr_mass" class="text-2xl font-black text-emerald-700 font-mono">--</span>
+                                <span class="text-xs font-bold text-emerald-800 ml-0.5">g</span>
+                            </div>
+                            <div class="text-xs font-bold text-sky-800 font-mono bg-white/80 px-2 py-1 rounded border border-emerald-200/80">
+                                方位: <span id="res_final_location">--</span>
+                            </div>
+                        </div>
+
+                        <!-- KPI 2: Mode B (Keep Trial Mass + Add) -->
+                        <div class="bg-indigo-50/70 p-3.5 rounded-xl border border-indigo-200 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-[11px] font-bold text-indigo-950">模式 B：保留試重追加</span>
+                                <span class="text-[9.5px] font-bold bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded">省工時</span>
+                            </div>
+                            <div class="my-1">
+                                <span id="res_keep_trial_add" class="text-base font-black text-indigo-800 font-mono">--</span>
+                            </div>
+                            <div class="text-[10.5px] text-indigo-700 font-mono">
+                                向量差 M<sub>final</sub> &minus; M<sub>trial</sub>
+                            </div>
+                        </div>
+
+                        <!-- KPI 3: 2-Blade Axial Decomposition & Sensitivity -->
+                        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-[11px] font-bold text-slate-800">槳葉軸向分解 (0°/180°)</span>
+                                <span class="text-[10px] font-mono font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded"><span id="res_mass_sensitivity">--</span> g/IPS</span>
+                            </div>
+                            <div id="res_blade_axial" class="text-sm font-black text-slate-900 font-mono my-0.5">--</div>
+                            <div id="res_blade_perp" class="text-[10.5px] text-slate-500 font-mono">弦向/變距分量: --</div>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Next-Step Trim Guidance for Run 3 / Run 4 -->
+                    <div id="trim_guidance_box" class="hidden bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 font-bold text-rose-800">
+                            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+                            <span id="trim_guidance_text">--</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
 
         <!-- Bottom Section: Universal History Record Table Sheet -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm no-print">
-            <h3 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
-                <i class="fa-solid fa-table-cells text-sky-600"></i> AIRVIB Universal Chart Record Table (平衡歷程紀錄表)
-            </h3>
+        <section class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-xs font-bold text-slate-900 flex items-center gap-1.5 uppercase tracking-wide">
+                    <i data-lucide="table" class="w-4 h-4 text-sky-600"></i> AIRVIB Universal Chart Record Table (平衡歷程紀錄表)
+                </h3>
+                <span class="text-[11px] text-slate-500">適航合格標準：<b class="text-emerald-700">≤ 0.10 IPS (PASS)</b></span>
+            </div>
             <div class="overflow-x-auto">
-                <table class="w-full text-xs text-left border-collapse border border-slate-200">
+                <table class="w-full text-xs text-left border-collapse border border-slate-200 rounded-lg overflow-hidden">
                     <thead class="bg-slate-50 text-slate-700 font-bold">
                         <tr>
-                            <th class="p-2.5 border border-slate-200 w-32">READ / CORRECTIONS</th>
-                            <th class="p-2.5 text-center border border-slate-200 bg-red-50/50 text-red-700">1st rotation</th>
-                            <th class="p-2.5 text-center border border-slate-200 bg-blue-50/50 text-blue-700">2nd rotation</th>
-                            <th class="p-2.5 text-center border border-slate-200">3rd rotation</th>
-                            <th class="p-2.5 text-center border border-slate-200">4th rotation</th>
-                            <th class="p-2.5 text-center border border-slate-200">5th rotation</th>
+                            <th class="p-2.5 border border-slate-200 w-36">READ / CORRECTIONS</th>
+                            <th class="p-2.5 text-center border border-slate-200 bg-red-50/60 text-red-700">1st rotation</th>
+                            <th class="p-2.5 text-center border border-slate-200 bg-blue-50/60 text-blue-700">2nd rotation</th>
+                            <th class="p-2.5 text-center border border-slate-200 bg-orange-50/50 text-orange-700">3rd rotation</th>
+                            <th class="p-2.5 text-center border border-slate-200 bg-purple-50/50 text-purple-700">4th rotation</th>
+                            <th class="p-2.5 text-center border border-slate-200 bg-emerald-50/50 text-emerald-700">5th rotation</th>
                         </tr>
                     </thead>
                     <tbody class="font-mono text-slate-800">
@@ -334,236 +392,278 @@
                                 </div>
                             </td>
                             <td class="p-1.5 border border-slate-200 text-center">
-                                <div class="flex items-center justify-center gap-1 px-1">
-                                    <input type="number" step="0.01" id="r3_peak" oninput="updateRecordTable()" placeholder="IPS" class="w-16 text-center outline-none bg-transparent py-1 font-bold text-slate-800">
+                                <div class="flex items-center justify-center gap-1.5">
+                                    <input type="number" step="0.01" min="0" id="r3_peak" oninput="updateRecordTable()" placeholder="IPS" class="w-16 text-center bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded px-1.5 py-1 font-bold text-slate-800">
                                     <span id="tbl_r3_status"></span>
                                 </div>
                             </td>
                             <td class="p-1.5 border border-slate-200 text-center">
-                                <div class="flex items-center justify-center gap-1 px-1">
-                                    <input type="number" step="0.01" id="r4_peak" oninput="updateRecordTable()" placeholder="IPS" class="w-16 text-center outline-none bg-transparent py-1 font-bold text-slate-800">
+                                <div class="flex items-center justify-center gap-1.5">
+                                    <input type="number" step="0.01" min="0" id="r4_peak" oninput="updateRecordTable()" placeholder="IPS" class="w-16 text-center bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded px-1.5 py-1 font-bold text-slate-800">
                                     <span id="tbl_r4_status"></span>
                                 </div>
                             </td>
                             <td class="p-1.5 border border-slate-200 text-center">
-                                <div class="flex items-center justify-center gap-1 px-1">
-                                    <input type="number" step="0.01" id="r5_peak" oninput="updateRecordTable()" placeholder="IPS" class="w-16 text-center outline-none bg-transparent py-1 font-bold text-slate-800">
+                                <div class="flex items-center justify-center gap-1.5">
+                                    <input type="number" step="0.01" min="0" id="r5_peak" oninput="updateRecordTable()" placeholder="IPS" class="w-16 text-center bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded px-1.5 py-1 font-bold text-slate-800">
                                     <span id="tbl_r5_status"></span>
                                 </div>
                             </td>
                         </tr>
                         <tr>
-                            <td class="p-2.5 bg-slate-50 border border-slate-200 font-sans font-semibold text-slate-700">Phase (Clock H)</td>
+                            <td class="p-2.5 bg-slate-50 border border-slate-200 font-sans font-semibold text-slate-700">Phase (Clock / Deg)</td>
                             <td id="tbl_r1_phase" class="p-2.5 text-center border border-slate-200 uppercase font-bold">--</td>
                             <td id="tbl_r2_phase" class="p-2.5 text-center border border-slate-200 uppercase font-bold">--</td>
-                            <td class="p-1 border border-slate-200"><input type="text" id="r3_phase" oninput="updateRecordTable()" placeholder="Phase" class="w-full text-center outline-none bg-transparent py-1 uppercase font-bold text-slate-800"></td>
-                            <td class="p-1 border border-slate-200"><input type="text" id="r4_phase" oninput="updateRecordTable()" placeholder="Phase" class="w-full text-center outline-none bg-transparent py-1 uppercase font-bold text-slate-800"></td>
-                            <td class="p-1 border border-slate-200"><input type="text" id="r5_phase" oninput="updateRecordTable()" placeholder="Phase" class="w-full text-center outline-none bg-transparent py-1 uppercase font-bold text-slate-800"></td>
+                            <td class="p-1.5 border border-slate-200 text-center"><input type="text" id="r3_phase" oninput="updateRecordTable()" placeholder="Phase" class="w-24 text-center bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded px-1.5 py-1 uppercase font-bold text-slate-800"></td>
+                            <td class="p-1.5 border border-slate-200 text-center"><input type="text" id="r4_phase" oninput="updateRecordTable()" placeholder="Phase" class="w-24 text-center bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded px-1.5 py-1 uppercase font-bold text-slate-800"></td>
+                            <td class="p-1.5 border border-slate-200 text-center"><input type="text" id="r5_phase" oninput="updateRecordTable()" placeholder="Phase" class="w-24 text-center bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded px-1.5 py-1 uppercase font-bold text-slate-800"></td>
                         </tr>
                         <tr>
                             <td class="p-2.5 bg-slate-50 border border-slate-200 font-sans font-semibold text-slate-700">CORRECTIONS</td>
                             <td id="tbl_r1_corr" class="p-2 text-center border border-slate-200 font-bold text-sky-700">--</td>
-                            <td class="p-1 border border-slate-200"><input type="text" id="r2_corr" oninput="updateRecordTable()" placeholder="Mass @ Clock" class="w-full text-center outline-none bg-transparent py-1 font-bold text-sky-700"></td>
-                            <td class="p-1 border border-slate-200"><input type="text" id="r3_corr" oninput="updateRecordTable()" placeholder="Mass @ Clock" class="w-full text-center outline-none bg-transparent py-1 font-bold text-sky-700"></td>
-                            <td class="p-1 border border-slate-200"><input type="text" id="r4_corr" oninput="updateRecordTable()" placeholder="Mass @ Clock" class="w-full text-center outline-none bg-transparent py-1 font-bold text-sky-700"></td>
-                            <td class="p-1 border border-slate-200"><input type="text" id="r5_corr" oninput="updateRecordTable()" placeholder="Mass @ Clock" class="w-full text-center outline-none bg-transparent py-1 font-bold text-sky-700"></td>
+                            <td class="p-1.5 border border-slate-200 text-center"><input type="text" id="r2_corr" oninput="updateRecordTable()" placeholder="Mass @ Clock" class="w-28 text-center bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded px-1.5 py-1 font-bold text-sky-700"></td>
+                            <td class="p-1.5 border border-slate-200 text-center"><input type="text" id="r3_corr" oninput="updateRecordTable()" placeholder="Mass @ Clock" class="w-28 text-center bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded px-1.5 py-1 font-bold text-sky-700"></td>
+                            <td class="p-1.5 border border-slate-200 text-center"><input type="text" id="r4_corr" oninput="updateRecordTable()" placeholder="Mass @ Clock" class="w-28 text-center bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded px-1.5 py-1 font-bold text-sky-700"></td>
+                            <td class="p-1.5 border border-slate-200 text-center"><input type="text" id="r5_corr" oninput="updateRecordTable()" placeholder="Mass @ Clock" class="w-28 text-center bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded px-1.5 py-1 font-bold text-sky-700"></td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
 
     </main>
 
-    <!-- PRINT / PDF REPORT SECTION -->
-    <div class="print-only p-4 bg-white text-black font-sans max-w-[850px] mx-auto">
-        <!-- Report Title & Header -->
-        <div class="border-b-2 border-black pb-3 mb-3 flex justify-between items-end">
+    <!-- SINGLE-PAGE A4 CUSTOMER MAINTENANCE RECORD (PRINT / PDF ONLY) -->
+    <div class="print-only p-3 bg-white text-black font-sans max-w-[190mm] mx-auto">
+        <div class="border-b-2 border-black pb-2 mb-2.5 flex justify-between items-end">
             <div>
-                <h1 class="text-2xl font-black tracking-wide">AIRVIB® BALANCING REPORT</h1>
-                <h2 class="text-xs font-bold text-gray-700 mt-0.5">2-Blade Main Rotor Dynamic Balancing / <span id="prt_dir">CCW</span></h2>
+                <h1 class="text-xl font-black tracking-wide">AIRVIB® MAIN ROTOR BALANCING RECORD</h1>
+                <h2 class="text-[11px] font-bold text-gray-700 mt-0.5">2-Blade Dynamic Balancing Report &bull; Rotor: <span id="prt_dir">CCW</span> &bull; Accel Offset: <span id="prt_acc">0°</span></h2>
             </div>
-            <div class="text-xs space-y-1 min-w-[205px]">
-                <div class="grid grid-cols-[78px_1fr] items-baseline gap-1.5">
+            <div class="text-[11px] space-y-0.5 min-w-[195px]">
+                <div class="grid grid-cols-[72px_1fr] items-baseline gap-1">
                     <span class="text-left font-medium text-gray-700">Aircraft ID:</span>
-                    <span id="prt_aircraft" class="font-bold border-b border-black px-1.5 text-center">--</span>
+                    <span id="prt_aircraft" class="font-bold border-b border-black px-1 text-center">--</span>
                 </div>
-                <div class="grid grid-cols-[78px_1fr] items-baseline gap-1.5">
+                <div class="grid grid-cols-[72px_1fr] items-baseline gap-1">
                     <span class="text-left font-medium text-gray-700">Date:</span>
-                    <span id="prt_date" class="font-bold border-b border-black px-1.5 text-center">--</span>
+                    <span id="prt_date" class="font-bold border-b border-black px-1 text-center">--</span>
                 </div>
-                <div class="grid grid-cols-[78px_1fr] items-baseline gap-1.5">
+                <div class="grid grid-cols-[72px_1fr] items-baseline gap-1">
                     <span class="text-left font-medium text-gray-700">Engineer:</span>
-                    <span id="prt_tech" class="font-bold border-b border-black px-1.5 text-center">--</span>
+                    <span id="prt_tech" class="font-bold border-b border-black px-1 text-center">--</span>
                 </div>
             </div>
         </div>
 
-        <!-- Top Section: 2-Column Grid -->
-        <div class="grid grid-cols-12 gap-3 mb-3">
-            
-            <!-- Left Column: Top-Left Orientation Diagram + Summary Box -->
-            <div class="col-span-5 flex flex-col gap-3">
-                
-                <!-- 1. Top-Left: Main Rotor & Accelerometer Azimuth Orientation -->
-                <div class="border border-black p-2 flex flex-col items-center justify-center bg-white rounded">
-                    <h3 class="text-[10px] font-bold uppercase tracking-tight mb-1 text-center">MAIN ROTOR & ACCELEROMETER AZIMUTH ORIENTATION</h3>
-                    <img id="prt_combined_img" class="w-full h-44 object-contain" alt="Combined Orientation Diagram">
+        <div class="grid grid-cols-12 gap-2.5 mb-2.5">
+            <div class="col-span-5 flex flex-col gap-2">
+                <div class="border border-black p-1.5 flex flex-col items-center justify-center bg-white rounded">
+                    <h3 class="text-[9px] font-bold uppercase tracking-tight mb-0.5 text-center">ROTOR &amp; ACCELEROMETER AZIMUTH</h3>
+                    <div id="prt_combined_svg_holder" class="w-full h-[145px] flex items-center justify-center"></div>
                 </div>
 
-                <!-- 2. Balancing Summary Box -->
-                <div class="border border-black p-3 flex-grow flex flex-col justify-between bg-white rounded">
+                <div class="border border-black p-2.5 flex-grow flex flex-col justify-between bg-white rounded">
                     <div>
-                        <h3 class="text-xs font-bold border-b border-black pb-1 mb-2">BALANCING SUMMARY</h3>
-                        <div class="text-xs space-y-1.5">
+                        <h3 class="text-[11px] font-bold border-b border-black pb-1 mb-1.5">BALANCING SUMMARY</h3>
+                        <div class="text-[10.5px] space-y-1">
                             <p><b>1st Rotation:</b> <span id="prt_r1">--</span></p>
                             <p><b>Trial Mass:</b> <span id="prt_trial">--</span></p>
                             <p><b>2nd Rotation:</b> <span id="prt_r2">--</span></p>
-                            <div class="pt-2 mt-2 border-t border-gray-300">
-                                <p class="font-bold text-[11px] text-gray-700 uppercase">CORRECTION SOLUTION:</p>
-                                <p class="text-lg font-black mt-0.5 text-emerald-800" id="prt_solution">--</p>
+                            <p><b>Sensitivity:</b> <span id="prt_sens">--</span></p>
+                            <div class="pt-1.5 mt-1.5 border-t border-gray-300">
+                                <p class="font-bold text-[10px] text-gray-700 uppercase">MODE A (REMOVE TRIAL):</p>
+                                <p class="text-sm font-black text-emerald-900" id="prt_solution">--</p>
+                                <p class="font-bold text-[9.5px] text-gray-700 uppercase mt-1">MODE B (KEEP TRIAL + ADD):</p>
+                                <p class="text-xs font-bold text-indigo-900" id="prt_solution_keep">--</p>
+                                <p class="text-[9.5px] text-gray-800 mt-1" id="prt_axial_proj">Axial Projection: --</p>
                             </div>
                         </div>
                     </div>
-                    <div class="mt-2 pt-1.5 border-t border-gray-400 bg-gray-50 p-1.5 rounded text-center">
-                        <p class="text-[10px] font-bold text-slate-900 uppercase tracking-tight">Vibration Target Specification: ≤ 0.10 IPS</p>
+                    <div class="mt-1.5 pt-1 border-t border-gray-400 bg-gray-100 p-1 rounded text-center">
+                        <p class="text-[9.5px] font-bold text-slate-900 uppercase">Airworthiness Limit: ≤ 0.10 IPS</p>
                     </div>
                 </div>
             </div>
 
-            <!-- Right Column: Enlarged & Prominent Universal Polar Plot -->
             <div class="col-span-7 border border-black p-1.5 flex flex-col items-center justify-between bg-white rounded">
-                <h3 class="text-xs font-bold uppercase tracking-wide pt-0.5">UNIVERSAL POLAR PLOT</h3>
-                <div class="w-full flex-grow flex items-center justify-center">
-                    <img id="prt_chart_img" class="w-full max-w-[435px] aspect-square object-contain" alt="Polar Chart">
-                </div>
+                <h3 class="text-[10px] font-bold uppercase tracking-wide">UNIVERSAL POLAR VECTOR PLOT</h3>
+                <div id="prt_polar_svg_holder" class="w-full h-[335px] flex items-center justify-center"></div>
             </div>
         </div>
 
-        <!-- Universal Chart Table -->
-        <div class="mb-3">
-            <h3 class="text-xs font-bold mb-1">UNIVERSAL CHART TABLE</h3>
-            <table class="w-full text-xs border-collapse border border-black text-center">
+        <div class="mb-2.5">
+            <h3 class="text-[10.5px] font-bold mb-1">UNIVERSAL CHART RECORD TABLE</h3>
+            <table class="w-full text-[10.5px] border-collapse border border-black text-center">
                 <thead>
                     <tr class="bg-gray-100">
-                        <th class="border border-black p-1.5">READ</th>
-                        <th class="border border-black p-1.5">1st rotation</th>
-                        <th class="border border-black p-1.5">2nd rotation</th>
-                        <th class="border border-black p-1.5">3rd rotation</th>
-                        <th class="border border-black p-1.5">4th rotation</th>
-                        <th class="border border-black p-1.5">5th rotation</th>
+                        <th class="border border-black p-1">READ</th>
+                        <th class="border border-black p-1">1st rotation</th>
+                        <th class="border border-black p-1">2nd rotation</th>
+                        <th class="border border-black p-1">3rd rotation</th>
+                        <th class="border border-black p-1">4th rotation</th>
+                        <th class="border border-black p-1">5th rotation</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td class="border border-black p-1.5 font-bold bg-gray-50">Peak (IPS)</td>
-                        <td id="prt_tbl_r1_p" class="border border-black p-1.5">--</td>
-                        <td id="prt_tbl_r2_p" class="border border-black p-1.5">--</td>
-                        <td id="prt_tbl_r3_p" class="border border-black p-1.5">--</td>
-                        <td id="prt_tbl_r4_p" class="border border-black p-1.5">--</td>
-                        <td id="prt_tbl_r5_p" class="border border-black p-1.5">--</td>
+                        <td class="border border-black p-1 font-bold bg-gray-50">Peak (IPS)</td>
+                        <td id="prt_tbl_r1_p" class="border border-black p-1">--</td>
+                        <td id="prt_tbl_r2_p" class="border border-black p-1">--</td>
+                        <td id="prt_tbl_r3_p" class="border border-black p-1">--</td>
+                        <td id="prt_tbl_r4_p" class="border border-black p-1">--</td>
+                        <td id="prt_tbl_r5_p" class="border border-black p-1">--</td>
                     </tr>
                     <tr>
-                        <td class="border border-black p-1.5 font-bold bg-gray-50">Phase (Clock)</td>
-                        <td id="prt_tbl_r1_ph" class="border border-black p-1.5 uppercase">--</td>
-                        <td id="prt_tbl_r2_ph" class="border border-black p-1.5 uppercase">--</td>
-                        <td id="prt_tbl_r3_ph" class="border border-black p-1.5 uppercase">--</td>
-                        <td id="prt_tbl_r4_ph" class="border border-black p-1.5 uppercase">--</td>
-                        <td id="prt_tbl_r5_ph" class="border border-black p-1.5 uppercase">--</td>
+                        <td class="border border-black p-1 font-bold bg-gray-50">Phase (Clock)</td>
+                        <td id="prt_tbl_r1_ph" class="border border-black p-1 uppercase">--</td>
+                        <td id="prt_tbl_r2_ph" class="border border-black p-1 uppercase">--</td>
+                        <td id="prt_tbl_r3_ph" class="border border-black p-1 uppercase">--</td>
+                        <td id="prt_tbl_r4_ph" class="border border-black p-1 uppercase">--</td>
+                        <td id="prt_tbl_r5_ph" class="border border-black p-1 uppercase">--</td>
                     </tr>
                     <tr>
-                        <td class="border border-black p-1.5 font-bold bg-gray-50">CORRECTIONS</td>
-                        <td id="prt_tbl_r1_c" class="border border-black p-1.5 uppercase">--</td>
-                        <td id="prt_tbl_r2_c" class="border border-black p-1.5 uppercase">--</td>
-                        <td id="prt_tbl_r3_c" class="border border-black p-1.5 uppercase">--</td>
-                        <td id="prt_tbl_r4_c" class="border border-black p-1.5 uppercase">--</td>
-                        <td id="prt_tbl_r5_c" class="border border-black p-1.5 uppercase">--</td>
+                        <td class="border border-black p-1 font-bold bg-gray-50">CORRECTIONS</td>
+                        <td id="prt_tbl_r1_c" class="border border-black p-1 uppercase">--</td>
+                        <td id="prt_tbl_r2_c" class="border border-black p-1 uppercase">--</td>
+                        <td id="prt_tbl_r3_c" class="border border-black p-1 uppercase">--</td>
+                        <td id="prt_tbl_r4_c" class="border border-black p-1 uppercase">--</td>
+                        <td id="prt_tbl_r5_c" class="border border-black p-1 uppercase">--</td>
                     </tr>
                 </tbody>
             </table>
         </div>
         
-        <!-- Signature Footer -->
-        <div class="mt-8 flex justify-between text-xs">
-            <div class="w-52 border-t border-black pt-1 text-center font-semibold">Engineer Signature</div>
-            <div class="w-52 border-t border-black pt-1 text-center font-semibold">Inspector / QA</div>
+        <div class="mt-5 flex justify-between text-[11px]">
+            <div class="w-52 border-t border-black pt-1 text-center font-semibold">Engineer Signature / License No.</div>
+            <div class="w-52 border-t border-black pt-1 text-center font-semibold">Inspector / QA Approval</div>
         </div>
     </div>
 
     <!-- Application Engine Script -->
     <script>
-        // Data State Object (Initialized Empty)
-        let airvibState = {
-            r1: { ips: null, clockRaw: '', deg: null },
-            trial: { mass: null, clockRaw: '', deg: null },
-            r2: { ips: null, clockRaw: '', deg: null, corr: '' },
-            r3: { peak: '', phase: '', corr: '', ips: null, deg: null },
-            r4: { peak: '', phase: '', corr: '', ips: null, deg: null },
-            r5: { peak: '', phase: '', corr: '', ips: null, deg: null },
-            solution: { mass: null, moveAngleCW: null, targetDeg: null, targetClockRaw: '' },
-            direction: 'CCW',
-            accOrientation: 0
-        };
+        const STORAGE_KEY = 'airvib_2blade_rtb_state_v2_1';
 
-        let animFrameId = null;
-        let animTime = 0;
-
-        // Initialize App
-        window.addEventListener('DOMContentLoaded', () => {
-            const dateInput = document.getElementById('meta_date');
-            if (dateInput) dateInput.valueAsDate = new Date();
-            
-            updateDiagrams();
-            calculateBalancing();
-
-            // Start Animation Loop for Pulsing Imbalance Points
-            startPolarChartAnimation();
-
-            // Window Resize redraw handling
-            window.addEventListener('resize', () => {
-                updateDiagrams();
-                drawPolarChart();
-            });
-        });
-
-        function startPolarChartAnimation() {
-            function loop() {
-                animTime += 0.05;
-                drawPolarChart();
-                animFrameId = requestAnimationFrame(loop);
-            }
-            if (!animFrameId) {
-                loop();
-            }
+        function createEmptyState() {
+            return {
+                meta: { aircraft: '', date: '', tech: '' },
+                r1: { ips: null, clockRaw: '', deg: null },
+                trial: { mass: null, clockRaw: '', deg: null },
+                r2: { ips: null, clockRaw: '', deg: null, corr: '' },
+                r3: { peak: '', phase: '', corr: '', ips: null, deg: null },
+                r4: { peak: '', phase: '', corr: '', ips: null, deg: null },
+                r5: { peak: '', phase: '', corr: '', ips: null, deg: null },
+                solution: {
+                    mass: null,
+                    sensitivity: null,
+                    signedAngleDiff: null,
+                    targetDeg: null,
+                    targetClockRaw: '',
+                    keepAddMass: null,
+                    keepAddDeg: null,
+                    keepAddClock: '',
+                    axialBlade: '',
+                    axialMass: null,
+                    perpMass: null,
+                    moveLen: null,
+                    idealLen: null
+                },
+                direction: 'CCW',
+                accOrientation: 0
+            };
         }
 
-        // Clock String Parser (e.g. "10h", "1h20", "4:30", "300")
+        let airvibState = createEmptyState();
+
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide) lucide.createIcons();
+            restoreStateFromStorage();
+            renderCombinedOrientationSvg();
+            calculateBalancing();
+        });
+
+        // ---------------------------------------------------------
+        // LocalStorage Persistence
+        // ---------------------------------------------------------
+        function saveStateToStorage() {
+            try {
+                airvibState.meta.aircraft = document.getElementById('meta_aircraft')?.value || '';
+                airvibState.meta.date = document.getElementById('meta_date')?.value || '';
+                airvibState.meta.tech = document.getElementById('meta_tech')?.value || '';
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(airvibState));
+            } catch (e) {}
+        }
+
+        function restoreStateFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                if (!saved) return;
+
+                airvibState = Object.assign(createEmptyState(), saved);
+
+                document.getElementById('meta_aircraft').value = airvibState.meta?.aircraft || '';
+                document.getElementById('meta_date').value = airvibState.meta?.date || '';
+                document.getElementById('meta_tech').value = airvibState.meta?.tech || '';
+
+                document.getElementById('rotor_direction').value = airvibState.direction || 'CCW';
+                document.getElementById('acc_orientation').value = String(airvibState.accOrientation || 0);
+
+                document.getElementById('run1_ips').value = (airvibState.r1.ips !== null && !isNaN(airvibState.r1.ips)) ? airvibState.r1.ips : '';
+                document.getElementById('run1_clock').value = airvibState.r1.clockRaw || '';
+                document.getElementById('trial_mass').value = (airvibState.trial.mass !== null && !isNaN(airvibState.trial.mass)) ? airvibState.trial.mass : '';
+                document.getElementById('trial_clock').value = airvibState.trial.clockRaw || '';
+                document.getElementById('run2_ips').value = (airvibState.r2.ips !== null && !isNaN(airvibState.r2.ips)) ? airvibState.r2.ips : '';
+                document.getElementById('run2_clock').value = airvibState.r2.clockRaw || '';
+                document.getElementById('r2_corr').value = airvibState.r2.corr || '';
+
+                ['r3', 'r4', 'r5'].forEach(r => {
+                    document.getElementById(`${r}_peak`).value = airvibState[r]?.peak || '';
+                    document.getElementById(`${r}_phase`).value = airvibState[r]?.phase || '';
+                    document.getElementById(`${r}_corr`).value = airvibState[r]?.corr || '';
+                });
+
+                refreshClockBadgesOnly('run1', airvibState.r1.deg);
+                refreshClockBadgesOnly('trial', airvibState.trial.deg);
+                refreshClockBadgesOnly('run2', airvibState.r2.deg);
+            } catch (e) {}
+        }
+
+        // ---------------------------------------------------------
+        // Clock / Degree Parser
+        // ---------------------------------------------------------
         function parseClockToDeg(clockStr) {
-            if (!clockStr) return null;
-            const str = clockStr.toString().toLowerCase().trim();
+            if (clockStr === null || clockStr === undefined) return null;
+            const str = clockStr.toString().toLowerCase().replace(/\s+/g, '').replace(/°|deg/g, '');
             if (str === '') return null;
 
-            // Direct numeric degrees (e.g. "300")
-            if (/^\d+(\.\d+)?$/.test(str) && parseFloat(str) > 12) {
-                return (parseFloat(str) % 360 + 360) % 360;
+            if (/^\d+(\.\d+)?$/.test(str)) {
+                const num = parseFloat(str);
+                if (isNaN(num)) return null;
+                if (num > 12) return ((num % 360) + 360) % 360;
+                return (((num % 12) * 30) + 360) % 360;
             }
 
-            // Match patterns like "10", "10h", "10:30", "1h20", "4:30"
-            const regex = /^(\d+)(?:h|:)?(\d+)?$/;
-            const match = str.match(regex);
-            
+            const decHourMatch = str.match(/^(\d+\.\d+)h$/);
+            if (decHourMatch) {
+                const num = parseFloat(decHourMatch[1]);
+                return isNaN(num) ? null : (((num % 12) * 30) + 360) % 360;
+            }
+
+            const match = str.match(/^(\d+)(?:h|:)(\d+)?$/);
             if (match) {
-                let h = parseInt(match[1]) || 0;
-                let m = parseInt(match[2]) || 0;
+                let h = parseInt(match[1], 10) || 0;
+                let m = parseInt(match[2], 10) || 0;
                 if (h > 12) h = h % 12;
-                return ((h % 12) * 30 + m * 0.5) % 360;
+                return (((h % 12) * 30 + m * 0.5) + 360) % 360;
             }
             return null;
         }
 
         function formatDegToClock(deg) {
             if (deg === null || isNaN(deg)) return '--';
-            deg = (deg % 360 + 360) % 360;
+            deg = ((deg % 360) + 360) % 360;
             let h = Math.floor(deg / 30);
             if (h === 0) h = 12;
             let m = Math.round((deg % 30) * 2);
@@ -572,6 +672,24 @@
                 m = 0;
             }
             return `${h}H${m > 0 ? (m < 10 ? '0' + m : m) : ''}`;
+        }
+
+        function refreshClockBadgesOnly(field, deg) {
+            const dispEl = document.getElementById(`${field}_deg_display`);
+            if (dispEl) dispEl.innerText = (deg !== null && !isNaN(deg)) ? `${Math.round(deg)}°` : '--';
+
+            if (field === 'run1') {
+                const oppClockEl = document.getElementById('run1_opp_clock');
+                const oppDegEl = document.getElementById('run1_opp_deg');
+                if (deg !== null && !isNaN(deg)) {
+                    const oppDeg = (deg + 180) % 360;
+                    if (oppClockEl) oppClockEl.innerText = formatDegToClock(oppDeg);
+                    if (oppDegEl) oppDegEl.innerText = `${Math.round(oppDeg)}°`;
+                } else {
+                    if (oppClockEl) oppClockEl.innerText = '--';
+                    if (oppDegEl) oppDegEl.innerText = '--';
+                }
+            }
         }
 
         function handleClockInput(field) {
@@ -588,29 +706,23 @@
                 airvibState[stateKey].deg = deg;
             }
 
-            const dispEl = document.getElementById(`${field}_deg_display`);
-            if (dispEl) {
-                dispEl.innerText = (deg !== null) ? `${Math.round(deg)}°` : '--';
-            }
-
-            // Auto-calculate opposite 180° phase for 1st Rotation
-            if (field === 'run1') {
-                const oppClockEl = document.getElementById('run1_opp_clock');
-                const oppDegEl = document.getElementById('run1_opp_deg');
-                if (deg !== null) {
-                    const oppDeg = (deg + 180) % 360;
-                    if (oppClockEl) oppClockEl.innerText = formatDegToClock(oppDeg);
-                    if (oppDegEl) oppDegEl.innerText = `${Math.round(oppDeg)}°`;
-                } else {
-                    if (oppClockEl) oppClockEl.innerText = '--';
-                    if (oppDegEl) oppDegEl.innerText = '--';
-                }
-            }
-            
+            refreshClockBadgesOnly(field, deg);
             calculateBalancing();
         }
 
-        // Helper to render blinking PASS / FAIL badge next to IPS values in the Record Table
+        function handleConfigChange() {
+            const dirElem = document.getElementById('rotor_direction');
+            if (dirElem) airvibState.direction = dirElem.value;
+            const accSelect = document.getElementById('acc_orientation');
+            if (accSelect) airvibState.accOrientation = parseInt(accSelect.value, 10) || 0;
+
+            renderCombinedOrientationSvg();
+            saveStateToStorage();
+        }
+
+        // ---------------------------------------------------------
+        // Status Badges (<= 0.10 IPS PASS / FAIL)
+        // ---------------------------------------------------------
         function renderIpsStatusBadge(elementId, ipsVal) {
             const el = document.getElementById(elementId);
             if (!el) return;
@@ -618,59 +730,55 @@
                 el.innerHTML = '';
                 return;
             }
-            if (ipsVal <= 0.1) {
-                el.innerHTML = '<span class="badge-blink inline-block px-1.5 py-0.5 text-[10px] font-sans font-extrabold tracking-wider text-emerald-700 bg-emerald-100 border border-emerald-400 rounded shadow-xs">PASS</span>';
+            if (ipsVal <= 0.10) {
+                el.innerHTML = '<span class="badge-blink inline-block px-1.5 py-0.5 text-[10px] font-sans font-extrabold tracking-wider text-emerald-700 bg-emerald-100 border border-emerald-400 rounded">PASS</span>';
             } else {
-                el.innerHTML = '<span class="badge-blink inline-block px-1.5 py-0.5 text-[10px] font-sans font-extrabold tracking-wider text-red-700 bg-red-100 border border-red-400 rounded shadow-xs">FAIL</span>';
+                el.innerHTML = '<span class="badge-blink inline-block px-1.5 py-0.5 text-[10px] font-sans font-extrabold tracking-wider text-red-700 bg-red-100 border border-red-400 rounded">FAIL</span>';
             }
         }
 
         function formatPrintIpsWithBadge(ipsVal) {
             if (ipsVal === null || ipsVal === undefined || isNaN(ipsVal)) return '--';
-            const badge = (ipsVal <= 0.1)
-                ? '<span class="ml-1 inline-block px-1 py-0.2 text-[9px] font-sans font-extrabold text-emerald-800 bg-emerald-100 border border-emerald-500 rounded">PASS</span>'
-                : '<span class="ml-1 inline-block px-1 py-0.2 text-[9px] font-sans font-extrabold text-red-800 bg-red-100 border border-red-500 rounded">FAIL</span>';
+            const badge = (ipsVal <= 0.10)
+                ? '<span class="ml-1 inline-block px-1 py-0.2 text-[8.5px] font-sans font-extrabold text-emerald-800 bg-emerald-100 border border-emerald-500 rounded">PASS</span>'
+                : '<span class="ml-1 inline-block px-1 py-0.2 text-[8.5px] font-sans font-extrabold text-red-800 bg-red-100 border border-red-500 rounded">FAIL</span>';
             return `<span class="font-bold">${ipsVal.toFixed(2)}</span>${badge}`;
         }
 
+        // ---------------------------------------------------------
+        // Core Balancing & 2-Blade Axial Decomposition (Blade B = 0°, Blade A = 180°)
+        // ---------------------------------------------------------
         function calculateBalancing() {
             const r1IpsEl = document.getElementById('run1_ips');
             const trialMassEl = document.getElementById('trial_mass');
             const r2IpsEl = document.getElementById('run2_ips');
 
-            airvibState.r1.ips = (r1IpsEl && r1IpsEl.value !== '') ? parseFloat(r1IpsEl.value) : null;
-            airvibState.trial.mass = (trialMassEl && trialMassEl.value !== '') ? parseFloat(trialMassEl.value) : null;
-            airvibState.r2.ips = (r2IpsEl && r2IpsEl.value !== '') ? parseFloat(r2IpsEl.value) : null;
+            const r1Val = (r1IpsEl && r1IpsEl.value !== '') ? parseFloat(r1IpsEl.value) : null;
+            const trialVal = (trialMassEl && trialMassEl.value !== '') ? parseFloat(trialMassEl.value) : null;
+            const r2Val = (r2IpsEl && r2IpsEl.value !== '') ? parseFloat(r2IpsEl.value) : null;
 
-            // Update UI Table inputs for R1 and R2
-            const tblR1P = document.getElementById('tbl_r1_peak');
-            const tblR1Ph = document.getElementById('tbl_r1_phase');
-            const tblR1C = document.getElementById('tbl_r1_corr');
-            const tblR2P = document.getElementById('tbl_r2_peak');
-            const tblR2Ph = document.getElementById('tbl_r2_phase');
+            airvibState.r1.ips = (r1Val !== null && !isNaN(r1Val)) ? r1Val : null;
+            airvibState.trial.mass = (trialVal !== null && !isNaN(trialVal)) ? trialVal : null;
+            airvibState.r2.ips = (r2Val !== null && !isNaN(r2Val)) ? r2Val : null;
 
-            if (tblR1P) tblR1P.innerText = (airvibState.r1.ips !== null && !isNaN(airvibState.r1.ips)) ? airvibState.r1.ips.toFixed(2) : '--';
+            document.getElementById('tbl_r1_peak').innerText = (airvibState.r1.ips !== null) ? airvibState.r1.ips.toFixed(2) : '--';
             renderIpsStatusBadge('tbl_r1_status', airvibState.r1.ips);
+            document.getElementById('tbl_r1_phase').innerText = airvibState.r1.clockRaw ? airvibState.r1.clockRaw.toUpperCase() : '--';
 
-            if (tblR1Ph) tblR1Ph.innerText = airvibState.r1.clockRaw ? airvibState.r1.clockRaw.toUpperCase() : '--';
-            if (tblR1C) {
-                if (airvibState.trial.mass !== null && !isNaN(airvibState.trial.mass) && airvibState.trial.clockRaw) {
-                    tblR1C.innerHTML = `<div class="inline-flex flex-wrap items-center justify-center gap-1.5"><span>${airvibState.trial.mass}g @ ${airvibState.trial.clockRaw.toUpperCase()}</span><span class="inline-block px-1.5 py-0.5 text-[10px] font-sans font-extrabold tracking-wide text-sky-700 bg-sky-100 border border-sky-300 rounded">Trial Mass</span></div>`;
-                } else {
-                    tblR1C.innerHTML = '<span class="text-slate-400 font-normal">--</span>';
-                }
+            const tblR1C = document.getElementById('tbl_r1_corr');
+            if (airvibState.trial.mass !== null && airvibState.trial.clockRaw) {
+                tblR1C.innerHTML = `<div class="inline-flex flex-wrap items-center justify-center gap-1"><span>${airvibState.trial.mass}g @ ${airvibState.trial.clockRaw.toUpperCase()}</span><span class="inline-block px-1.5 py-0.5 text-[9.5px] font-sans font-extrabold text-sky-700 bg-sky-100 border border-sky-300 rounded">Trial</span></div>`;
+            } else {
+                tblR1C.innerHTML = '<span class="text-slate-400 font-normal">--</span>';
             }
 
-            if (tblR2P) tblR2P.innerText = (airvibState.r2.ips !== null && !isNaN(airvibState.r2.ips)) ? airvibState.r2.ips.toFixed(2) : '--';
+            document.getElementById('tbl_r2_peak').innerText = (airvibState.r2.ips !== null) ? airvibState.r2.ips.toFixed(2) : '--';
             renderIpsStatusBadge('tbl_r2_status', airvibState.r2.ips);
+            document.getElementById('tbl_r2_phase').innerText = airvibState.r2.clockRaw ? airvibState.r2.clockRaw.toUpperCase() : '--';
 
-            if (tblR2Ph) tblR2Ph.innerText = airvibState.r2.clockRaw ? airvibState.r2.clockRaw.toUpperCase() : '--';
-
-            // Mathematical Vector Calculation if R1, Trial, and R2 are valid
             if (airvibState.r1.ips !== null && airvibState.r1.deg !== null &&
                 airvibState.trial.mass !== null && airvibState.trial.deg !== null &&
-                airvibState.r2.ips !== null && airvibState.r2.deg !== null &&
-                !isNaN(airvibState.r1.ips) && !isNaN(airvibState.trial.mass) && !isNaN(airvibState.r2.ips)) {
+                airvibState.r2.ips !== null && airvibState.r2.deg !== null) {
 
                 const rad1 = (airvibState.r1.deg - 90) * Math.PI / 180;
                 const p1 = { x: airvibState.r1.ips * Math.cos(rad1), y: airvibState.r1.ips * Math.sin(rad1) };
@@ -679,27 +787,33 @@
                 const p2 = { x: airvibState.r2.ips * Math.cos(rad2), y: airvibState.r2.ips * Math.sin(rad2) };
 
                 const vMove = { x: p2.x - p1.x, y: p2.y - p1.y };
-                const moveLen = Math.sqrt(vMove.x * vMove.x + vMove.y * vMove.y);
+                const moveLen = Math.hypot(vMove.x, vMove.y);
                 const idealLen = airvibState.r1.ips;
 
-                let corrMass = 0;
-                if (moveLen > 0) {
-                    corrMass = airvibState.trial.mass * (idealLen / moveLen);
-                }
+                const corrMass = (moveLen > 0) ? airvibState.trial.mass * (idealLen / moveLen) : 0;
+                const sensitivity = (airvibState.r1.ips > 0 && corrMass > 0) ? (corrMass / airvibState.r1.ips) : null;
 
-                // System Mass Sensitivity = Correction Mass / 1st Rotation IPS
-                let sensitivity = (airvibState.r1.ips > 0 && corrMass > 0) ? (corrMass / airvibState.r1.ips) : null;
+                const moveDeg = (Math.atan2(vMove.y, vMove.x) * 180 / Math.PI + 360) % 360;
+                const idealDeg = (Math.atan2(-p1.y, -p1.x) * 180 / Math.PI + 360) % 360;
+                const signedAngleDiff = ((idealDeg - moveDeg + 540) % 360) - 180;
 
-                const moveAngleRad = Math.atan2(vMove.y, vMove.x);
-                const idealAngleRad = Math.atan2(-p1.y, -p1.x);
+                const finalTargetDeg = (airvibState.trial.deg + signedAngleDiff + 360) % 360;
+                const finalClockRaw = formatDegToClock(finalTargetDeg);
 
-                let moveDeg = (moveAngleRad * 180 / Math.PI + 360) % 360;
-                let idealDeg = (idealAngleRad * 180 / Math.PI + 360) % 360;
-                // Shortest signed angle (-180° to +180°): positive = CW (add angle), negative = CCW (subtract angle)
-                let signedAngleDiff = ((idealDeg - moveDeg + 540) % 360) - 180;
+                // Mode B: Keep Trial Mass and Add Trim Vector (M_add = M_final - M_trial)
+                const targetRad = (finalTargetDeg - 90) * Math.PI / 180;
+                const trialRad = (airvibState.trial.deg - 90) * Math.PI / 180;
+                const addX = corrMass * Math.cos(targetRad) - airvibState.trial.mass * Math.cos(trialRad);
+                const addY = corrMass * Math.sin(targetRad) - airvibState.trial.mass * Math.sin(trialRad);
+                const keepAddMass = Math.hypot(addX, addY);
+                const keepAddDeg = ((Math.atan2(addY, addX) * 180 / Math.PI) + 90 + 360) % 360;
+                const keepAddClock = formatDegToClock(keepAddDeg);
 
-                let finalTargetDeg = (airvibState.trial.deg + signedAngleDiff + 360) % 360;
-                let finalClockRaw = formatDegToClock(finalTargetDeg);
+                // 2-Blade Axial Decomposition: Blade B (Blue) = 0° (12H), Blade A (Red) = 180° (6H)
+                const axialProj = corrMass * Math.cos(finalTargetDeg * Math.PI / 180);
+                const perpProj = Math.abs(corrMass * Math.sin(finalTargetDeg * Math.PI / 180));
+                const axialBlade = axialProj >= 0 ? 'Blade B (0°)' : 'Blade A (180°)';
+                const axialMass = Math.abs(axialProj);
 
                 airvibState.solution = {
                     mass: corrMass,
@@ -707,45 +821,45 @@
                     signedAngleDiff: signedAngleDiff,
                     targetDeg: finalTargetDeg,
                     targetClockRaw: finalClockRaw,
+                    keepAddMass: keepAddMass,
+                    keepAddDeg: keepAddDeg,
+                    keepAddClock: keepAddClock,
+                    axialBlade: axialBlade,
+                    axialMass: axialMass,
+                    perpMass: perpProj,
                     moveLen: moveLen,
                     idealLen: idealLen
                 };
 
-                const resMassEl = document.getElementById('res_corr_mass');
-                const resLocEl = document.getElementById('res_final_location');
-                const resSensEl = document.getElementById('res_mass_sensitivity');
-                const resVecEl = document.getElementById('res_vector_len');
-                const resIdealEl = document.getElementById('res_ideal_len');
-                const resAngleEl = document.getElementById('res_corr_angle');
-
                 const shiftDirLabel = signedAngleDiff >= 0 ? 'CW' : 'CCW';
                 const shiftAbsDeg = Math.round(Math.abs(signedAngleDiff));
 
-                if (resMassEl) resMassEl.innerText = corrMass.toFixed(1);
-                if (resLocEl) resLocEl.innerText = `${finalClockRaw} (${Math.round(finalTargetDeg)}°)`;
-                if (resSensEl) resSensEl.innerText = (sensitivity !== null && !isNaN(sensitivity)) ? sensitivity.toFixed(1) : '--';
-                if (resVecEl) resVecEl.innerText = moveLen.toFixed(3);
-                if (resIdealEl) resIdealEl.innerText = idealLen.toFixed(3);
-                if (resAngleEl) resAngleEl.innerText = `${shiftAbsDeg}° ${shiftDirLabel}`;
+                document.getElementById('res_corr_mass').innerText = corrMass.toFixed(1);
+                document.getElementById('res_final_location').innerText = `${finalClockRaw} (${Math.round(finalTargetDeg)}°)`;
+                document.getElementById('res_keep_trial_add').innerText = `+${keepAddMass.toFixed(1)}g @ ${keepAddClock} (${Math.round(keepAddDeg)}°)`;
+                document.getElementById('res_blade_axial').innerText = `${axialBlade}: ${axialMass.toFixed(1)}g`;
+                document.getElementById('res_blade_perp').innerText = `弦向/變距分量: ${perpProj.toFixed(1)}g`;
+                document.getElementById('res_mass_sensitivity').innerText = (sensitivity !== null) ? sensitivity.toFixed(1) : '--';
+                document.getElementById('res_vector_len').innerText = moveLen.toFixed(3);
+                document.getElementById('res_ideal_len').innerText = idealLen.toFixed(3);
+                document.getElementById('res_corr_angle').innerText = `${shiftAbsDeg}° ${shiftDirLabel}`;
             } else {
-                airvibState.solution = { mass: null, sensitivity: null, signedAngleDiff: null, targetDeg: null, targetClockRaw: '' };
-                const resMassEl = document.getElementById('res_corr_mass');
-                const resLocEl = document.getElementById('res_final_location');
-                const resSensEl = document.getElementById('res_mass_sensitivity');
-                const resVecEl = document.getElementById('res_vector_len');
-                const resIdealEl = document.getElementById('res_ideal_len');
-                const resAngleEl = document.getElementById('res_corr_angle');
-
-                if (resMassEl) resMassEl.innerText = '--';
-                if (resLocEl) resLocEl.innerText = '--';
-                if (resSensEl) resSensEl.innerText = '--';
-                if (resVecEl) resVecEl.innerText = '--';
-                if (resIdealEl) resIdealEl.innerText = '--';
-                if (resAngleEl) resAngleEl.innerText = '--';
+                airvibState.solution = createEmptyState().solution;
+                document.getElementById('res_corr_mass').innerText = '--';
+                document.getElementById('res_final_location').innerText = '--';
+                document.getElementById('res_keep_trial_add').innerText = '--';
+                document.getElementById('res_blade_axial').innerText = '--';
+                document.getElementById('res_blade_perp').innerText = '弦向/變距分量: --';
+                document.getElementById('res_mass_sensitivity').innerText = '--';
+                document.getElementById('res_vector_len').innerText = '--';
+                document.getElementById('res_ideal_len').innerText = '--';
+                document.getElementById('res_corr_angle').innerText = '--';
             }
+
+            updateRecordTable();
+            saveStateToStorage();
         }
 
-        // Track 2nd rotation correction & 3rd, 4th, 5th rotation inputs and parse polar coordinates
         function updateRecordTable() {
             const r2CorrEl = document.getElementById('r2_corr');
             if (airvibState.r2) {
@@ -771,47 +885,65 @@
 
                 renderIpsStatusBadge(`tbl_${r}_status`, validIps);
             });
-            drawPolarChart();
+
+            evaluateNextTrimGuidance();
+            renderPolarVectorSvg();
+            saveStateToStorage();
+        }
+
+        function evaluateNextTrimGuidance() {
+            const box = document.getElementById('trim_guidance_box');
+            const textEl = document.getElementById('trim_guidance_text');
+            if (!box || !textEl) return;
+
+            const sol = airvibState.solution;
+            if (!sol || !sol.sensitivity || sol.signedAngleDiff === null) {
+                box.classList.add('hidden');
+                return;
+            }
+
+            let latestRun = null;
+            let latestLabel = '';
+            if (airvibState.r5.ips !== null && airvibState.r5.deg !== null) { latestRun = airvibState.r5; latestLabel = '5th'; }
+            else if (airvibState.r4.ips !== null && airvibState.r4.deg !== null) { latestRun = airvibState.r4; latestLabel = '4th'; }
+            else if (airvibState.r3.ips !== null && airvibState.r3.deg !== null) { latestRun = airvibState.r3; latestLabel = '3rd'; }
+
+            if (latestRun && latestRun.ips > 0.10) {
+                const phaseLagOffset = (sol.targetDeg - (airvibState.r1.deg + 180) + 720) % 360;
+                const trimDeg = (latestRun.deg + 180 + phaseLagOffset) % 360;
+                const trimMass = latestRun.ips * sol.sensitivity;
+                const trimClock = formatDegToClock(trimDeg);
+
+                box.classList.remove('hidden');
+                textEl.innerText = `${latestLabel} Rotation 殘餘 ${latestRun.ips.toFixed(2)} IPS (> 0.10)：建議追加微調 +${trimMass.toFixed(1)}g @ ${trimClock} (${Math.round(trimDeg)}°)`;
+            } else {
+                box.classList.add('hidden');
+            }
         }
 
         // ---------------------------------------------------------
-        // Universal Polar Vector Chart Renderer (High-DPI Scaling)
+        // Lossless Vector SVG Renderer: Universal Polar Chart (D3.js v7)
         // ---------------------------------------------------------
-        function drawPolarChart() {
-            const canvas = document.getElementById('polarChart');
-            if (!canvas) return;
-            const ctx = canvas.getContext('2d');
-            const w = canvas.width, h = canvas.height;
+        function renderPolarVectorSvg() {
+            const svg = d3.select('#polarSvg');
+            svg.selectAll('*').remove();
+
+            const w = 1000, h = 1000;
             const cx = w / 2, cy = h / 2;
-            const rMax = w * 0.425;
+            const rMax = 415;
 
-            ctx.clearRect(0, 0, w, h);
-
-            // Determine Dynamic Auto-Scaling Ceiling based on Maximum Recorded IPS
             let currentMaxVal = 0;
             let validPointsCount = 0;
-
-            if (airvibState.r1.ips !== null && !isNaN(airvibState.r1.ips) && airvibState.r1.ips > 0) {
-                currentMaxVal = Math.max(currentMaxVal, airvibState.r1.ips);
-                validPointsCount++;
-            }
-            if (airvibState.r2.ips !== null && !isNaN(airvibState.r2.ips) && airvibState.r2.ips > 0) {
-                currentMaxVal = Math.max(currentMaxVal, airvibState.r2.ips);
-                validPointsCount++;
-            }
-            ['r3', 'r4', 'r5'].forEach(r => {
-                if (airvibState[r] && airvibState[r].ips !== null && !isNaN(airvibState[r].ips) && airvibState[r].ips > 0) {
-                    currentMaxVal = Math.max(currentMaxVal, airvibState[r].ips);
+            [airvibState.r1, airvibState.r2, airvibState.r3, airvibState.r4, airvibState.r5].forEach(pt => {
+                if (pt && pt.ips !== null && !isNaN(pt.ips) && pt.ips > 0) {
+                    currentMaxVal = Math.max(currentMaxVal, pt.ips);
                     validPointsCount++;
                 }
             });
 
             let maxIPS = 1.0;
             if (validPointsCount > 0 && currentMaxVal > 0) {
-                // Add a 12% safety margin so points do not lie exactly on the outer border line
-                let rawLimit = currentMaxVal * 1.12;
-
-                // Smart Range Rounding Ceiling for optimal readability
+                const rawLimit = currentMaxVal * 1.15;
                 if (rawLimit <= 0.1) maxIPS = 0.1;
                 else if (rawLimit <= 0.2) maxIPS = 0.2;
                 else if (rawLimit <= 0.3) maxIPS = 0.3;
@@ -821,98 +953,110 @@
                 else if (rawLimit <= 0.8) maxIPS = 0.8;
                 else if (rawLimit <= 1.0) maxIPS = 1.0;
                 else maxIPS = Math.ceil(rawLimit * 10) / 10;
-            } else {
-                maxIPS = 1.0; // Default view when empty
             }
 
-            // 1. Concentric IPS Circles (10 rings)
+            const defs = svg.append('defs');
+            [
+                { id: 'arrow-ideal', color: '#10b981' },
+                { id: 'arrow-move', color: '#0284c7' },
+                { id: 'arrow-arc', color: '#9333ea' }
+            ].forEach(ac => {
+                defs.append('marker')
+                    .attr('id', ac.id)
+                    .attr('viewBox', '0 0 10 10')
+                    .attr('refX', 8.5)
+                    .attr('refY', 5)
+                    .attr('markerWidth', 6)
+                    .attr('markerHeight', 6)
+                    .attr('orient', 'auto')
+                    .append('path')
+                    .attr('d', 'M 0 1.5 L 10 5 L 0 8.5 z')
+                    .attr('fill', ac.color);
+            });
+
+            const gridLayer = svg.append('g').attr('class', 'polar-grid');
+
+            if (0.10 <= maxIPS) {
+                const rPass = (0.10 / maxIPS) * rMax;
+                gridLayer.append('circle')
+                    .attr('cx', cx).attr('cy', cy).attr('r', rPass)
+                    .attr('fill', 'rgba(16, 185, 129, 0.06)')
+                    .attr('stroke', '#10b981')
+                    .attr('stroke-width', 1.5)
+                    .attr('stroke-dasharray', '5,4');
+            }
+
             const ringCount = 10;
-            for (let i = 1; i <= ringCount; i++) {
-                const r = (rMax / ringCount) * i;
-                ctx.beginPath();
-                ctx.arc(cx, cy, r, 0, 2 * Math.PI);
-                ctx.strokeStyle = (i === ringCount) ? '#475569' : '#e2e8f0';
-                ctx.lineWidth = (i === ringCount) ? 2.5 : 1.5;
-                ctx.stroke();
-            }
-
-            // 2. Clean IPS Scale Annotations rotated 15° clockwise around chart center (75° & 255° rays)
             const step = maxIPS / ringCount;
-            const radAxis1 = (60 + 15 - 90) * Math.PI / 180;   // 75° ray (15° CW from 60°/2H)
-            const radAxis2 = (240 + 15 - 90) * Math.PI / 180; // 255° ray (15° CW from 240°/8H)
-
             for (let i = 1; i <= ringCount; i++) {
                 const r = (rMax / ringCount) * i;
-                const val = (step * i);
-
-                let ipsText;
-                if (maxIPS <= 0.5) {
-                    ipsText = val.toFixed(2);
-                    if (ipsText.endsWith('0')) ipsText = val.toFixed(1);
-                } else {
-                    ipsText = (val % 1 === 0) ? val.toFixed(0) : val.toFixed(1);
-                }
-
-                // Set 1: Along 75° axis
-                const xAxis1 = cx + r * Math.cos(radAxis1);
-                const yAxis1 = cy + r * Math.sin(radAxis1);
-                ctx.save();
-                ctx.font = 'bold 15px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 4;
-                ctx.strokeText(ipsText, xAxis1, yAxis1);
-                ctx.fillStyle = '#0f172a';
-                ctx.fillText(ipsText, xAxis1, yAxis1);
-                ctx.restore();
-
-                // Set 2: Along 255° axis
-                const xAxis2 = cx + r * Math.cos(radAxis2);
-                const yAxis2 = cy + r * Math.sin(radAxis2);
-                ctx.save();
-                ctx.font = 'bold 15px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 4;
-                ctx.strokeText(ipsText, xAxis2, yAxis2);
-                ctx.fillStyle = '#0f172a';
-                ctx.fillText(ipsText, xAxis2, yAxis2);
-                ctx.restore();
+                gridLayer.append('circle')
+                    .attr('cx', cx).attr('cy', cy).attr('r', r)
+                    .attr('fill', 'none')
+                    .attr('stroke', i === ringCount ? '#475569' : '#e2e8f0')
+                    .attr('stroke-width', i === ringCount ? 2.2 : 1.2);
             }
 
-            // 3. Radial Angle Lines (Every 10 degrees)
             for (let deg = 0; deg < 360; deg += 10) {
                 const rad = (deg - 90) * Math.PI / 180;
                 const isMainHour = (deg % 30 === 0);
 
-                ctx.beginPath();
-                ctx.moveTo(cx, cy);
-                ctx.lineTo(cx + rMax * Math.cos(rad), cy + rMax * Math.sin(rad));
-                ctx.strokeStyle = isMainHour ? '#cbd5e1' : '#f1f5f9';
-                ctx.lineWidth = isMainHour ? 2.5 : 1.2;
-                ctx.stroke();
+                gridLayer.append('line')
+                    .attr('x1', cx).attr('y1', cy)
+                    .attr('x2', cx + rMax * Math.cos(rad))
+                    .attr('y2', cy + rMax * Math.sin(rad))
+                    .attr('stroke', isMainHour ? '#cbd5e1' : '#f1f5f9')
+                    .attr('stroke-width', isMainHour ? 2 : 1);
 
-                // Outer Labels (30° Hour Intervals) - Scaled Bold Typography
                 if (isMainHour) {
                     const clock = (deg / 30 === 0) ? 12 : Math.round(deg / 30);
                     const lx = cx + (rMax + 34) * Math.cos(rad);
                     const ly = cy + (rMax + 34) * Math.sin(rad);
 
-                    ctx.fillStyle = '#0f172a';
-                    ctx.font = 'bold 26px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText(`${clock}H`, lx, ly - 12);
+                    gridLayer.append('text')
+                        .attr('x', lx).attr('y', ly - 9)
+                        .attr('text-anchor', 'middle')
+                        .attr('dominant-baseline', 'middle')
+                        .attr('fill', '#0f172a')
+                        .attr('font-size', '21px')
+                        .attr('font-weight', '800')
+                        .text(`${clock}H`);
 
-                    ctx.fillStyle = '#64748b';
-                    ctx.font = 'bold 20px sans-serif';
-                    ctx.fillText(`${deg}°`, lx, ly + 14);
+                    gridLayer.append('text')
+                        .attr('x', lx).attr('y', ly + 13)
+                        .attr('text-anchor', 'middle')
+                        .attr('dominant-baseline', 'middle')
+                        .attr('fill', '#64748b')
+                        .attr('font-size', '16px')
+                        .attr('font-weight', '700')
+                        .text(`${deg}°`);
                 }
             }
 
-            // Coordinates Helper
+            const radAxis1 = (75 - 90) * Math.PI / 180;
+            const radAxis2 = (255 - 90) * Math.PI / 180;
+            for (let i = 1; i <= ringCount; i++) {
+                const r = (rMax / ringCount) * i;
+                const val = step * i;
+                let ipsText = (maxIPS <= 0.5) ? val.toFixed(2).replace(/0$/, '') : ((val % 1 === 0) ? val.toFixed(0) : val.toFixed(1));
+
+                [radAxis1, radAxis2].forEach(axRad => {
+                    const tx = cx + r * Math.cos(axRad);
+                    const ty = cy + r * Math.sin(axRad);
+                    gridLayer.append('text')
+                        .attr('x', tx).attr('y', ty)
+                        .attr('text-anchor', 'middle')
+                        .attr('dominant-baseline', 'middle')
+                        .attr('font-size', '13px')
+                        .attr('font-weight', '700')
+                        .attr('stroke', '#ffffff')
+                        .attr('stroke-width', 4)
+                        .attr('paint-order', 'stroke')
+                        .attr('fill', '#0f172a')
+                        .text(ipsText);
+                });
+            }
+
             function getCoords(ips, deg) {
                 if (ips === null || deg === null || isNaN(ips) || isNaN(deg)) return null;
                 const r = (ips / maxIPS) * rMax;
@@ -926,628 +1070,430 @@
             const p4 = getCoords(airvibState.r4?.ips, airvibState.r4?.deg);
             const p5 = getCoords(airvibState.r5?.ips, airvibState.r5?.deg);
 
-            // Render Vectors if Initial Points Exist
-            if (p1) {
-                // Ideal Line (Pt 1 -> Center)
-                ctx.beginPath();
-                ctx.moveTo(p1.x, p1.y);
-                ctx.lineTo(cx, cy);
-                ctx.strokeStyle = '#10b981';
-                ctx.lineWidth = 3;
-                ctx.stroke();
-                drawArrowhead(ctx, p1, { x: cx, y: cy }, '#10b981', 11);
+            const vectorLayer = svg.append('g').attr('class', 'polar-vectors');
 
-                const midIdealX = (p1.x + cx) / 2;
-                const midIdealY = (p1.y + cy) / 2;
-                drawPolarTextBadge(ctx, 'Ideal Line', midIdealX + 26, midIdealY - 14, '#059669', 'rgba(236, 253, 245, 0.95)', '#a7f3d0');
+            function drawSvgBadge(parent, text, x, y, textColor, bgColor, borderColor) {
+                const g = parent.append('g').attr('transform', `translate(${x}, ${y})`);
+                const approxW = text.length * 8.2 + 14;
+                const h = 22;
+                g.append('rect')
+                    .attr('x', -approxW / 2).attr('y', -h / 2)
+                    .attr('width', approxW).attr('height', h)
+                    .attr('rx', 5)
+                    .attr('fill', bgColor)
+                    .attr('stroke', borderColor)
+                    .attr('stroke-width', 1.2);
+                g.append('text')
+                    .attr('x', 0).attr('y', 1)
+                    .attr('text-anchor', 'middle')
+                    .attr('dominant-baseline', 'middle')
+                    .attr('fill', textColor)
+                    .attr('font-size', '13px')
+                    .attr('font-weight', '800')
+                    .text(text);
+            }
+
+            if (p1) {
+                vectorLayer.append('line')
+                    .attr('x1', p1.x).attr('y1', p1.y)
+                    .attr('x2', cx).attr('y2', cy)
+                    .attr('stroke', '#10b981')
+                    .attr('stroke-width', 3)
+                    .attr('marker-end', 'url(#arrow-ideal)');
+
+                drawSvgBadge(vectorLayer, 'Ideal Line', (p1.x + cx) / 2 + 28, (p1.y + cy) / 2 - 14, '#059669', '#ecfdf5', '#6ee7b7');
 
                 if (p2) {
-                    // Move Vector (Pt 1 -> Pt 2)
-                    ctx.beginPath();
-                    ctx.moveTo(p1.x, p1.y);
-                    ctx.lineTo(p2.x, p2.y);
-                    ctx.strokeStyle = '#0284c7';
-                    ctx.lineWidth = 3;
-                    ctx.stroke();
-                    drawArrowhead(ctx, p1, p2, '#0284c7', 11);
+                    vectorLayer.append('line')
+                        .attr('x1', p1.x).attr('y1', p1.y)
+                        .attr('x2', p2.x).attr('y2', p2.y)
+                        .attr('stroke', '#0284c7')
+                        .attr('stroke-width', 3)
+                        .attr('marker-end', 'url(#arrow-move)');
 
-                    const midMoveX = (p1.x + p2.x) / 2;
-                    const midMoveY = (p1.y + p2.y) / 2;
-                    drawPolarTextBadge(ctx, 'Move Vector', midMoveX - 28, midMoveY - 14, '#0284c7', 'rgba(240, 249, 255, 0.95)', '#bae6fd');
+                    drawSvgBadge(vectorLayer, 'Move Vector', (p1.x + p2.x) / 2 - 28, (p1.y + p2.y) / 2 - 14, '#0284c7', '#f0f9ff', '#7dd3fc');
 
-                    // Correction Angle Arc (Purple Dashed along shortest CW/CCW direction with Arrowhead)
                     if (airvibState.solution.signedAngleDiff !== null) {
                         const vMoveRad = Math.atan2(p2.y - p1.y, p2.x - p1.x);
                         const vIdealRad = Math.atan2(cy - p1.y, cx - p1.x);
-                        const isCCW = airvibState.solution.signedAngleDiff < 0;
-                        const arcR = 42;
+                        const diffDeg = airvibState.solution.signedAngleDiff;
+                        const isCCW = diffDeg < 0;
+                        const arcR = 44;
 
-                        ctx.beginPath();
-                        ctx.arc(p1.x, p1.y, arcR, vMoveRad, vIdealRad, isCCW);
-                        ctx.strokeStyle = '#9333ea';
-                        ctx.lineWidth = 2.5;
-                        ctx.setLineDash([4, 4]);
-                        ctx.stroke();
-                        ctx.setLineDash([]);
+                        const startX = p1.x + arcR * Math.cos(vMoveRad);
+                        const startY = p1.y + arcR * Math.sin(vMoveRad);
+                        const endX = p1.x + arcR * Math.cos(vIdealRad);
+                        const endY = p1.y + arcR * Math.sin(vIdealRad);
+                        const sweepFlag = isCCW ? 0 : 1;
 
-                        // Arrowhead on the purple correction arc pointing toward Ideal Line
-                        const arrowTip = {
-                            x: p1.x + arcR * Math.cos(vIdealRad),
-                            y: p1.y + arcR * Math.sin(vIdealRad)
-                        };
-                        const tangentRad = isCCW ? (vIdealRad - Math.PI / 2) : (vIdealRad + Math.PI / 2);
-                        const arrowFrom = {
-                            x: arrowTip.x - 10 * Math.cos(tangentRad),
-                            y: arrowTip.y - 10 * Math.sin(tangentRad)
-                        };
-                        drawArrowhead(ctx, arrowFrom, arrowTip, '#9333ea', 9);
+                        vectorLayer.append('path')
+                            .attr('d', `M ${startX} ${startY} A ${arcR} ${arcR} 0 0 ${sweepFlag} ${endX} ${endY}`)
+                            .attr('fill', 'none')
+                            .attr('stroke', '#9333ea')
+                            .attr('stroke-width', 2.5)
+                            .attr('stroke-dasharray', '5,4')
+                            .attr('marker-end', 'url(#arrow-arc)');
 
-                        const midArcRad = vMoveRad + (airvibState.solution.signedAngleDiff * Math.PI / 180) / 2;
-                        const badgeDist = arcR + 48;
-                        const labelDir = isCCW ? 'CCW' : 'CW';
-                        const labelText = `${Math.round(Math.abs(airvibState.solution.signedAngleDiff))}° ${labelDir}`;
-                        drawPolarTextBadge(
-                            ctx,
+                        const midArcRad = vMoveRad + (diffDeg * Math.PI / 180) / 2;
+                        const badgeDist = arcR + 46;
+                        const labelText = `${Math.round(Math.abs(diffDeg))}° ${isCCW ? 'CCW' : 'CW'}`;
+                        drawSvgBadge(
+                            vectorLayer,
                             labelText,
                             p1.x + badgeDist * Math.cos(midArcRad),
                             p1.y + badgeDist * Math.sin(midArcRad),
-                            '#9333ea',
-                            'rgba(250, 245, 255, 0.95)',
-                            '#e9d5ff'
+                            '#7e22ce', '#faf5ff', '#d8b4fe'
                         );
                     }
                 }
             }
 
-            // High-Contrast Vivid Colors & Layering Configuration for Pt 1 ~ Pt 5
             const pointsData = [
-                { pt: p1, label: 'Pt 1', color: '#dc2626', bg: 'rgba(220, 38, 38, 0.3)', textBg: '#fef2f2', border: '#fca5a5', offset: { x: 20, y: 18 } },
-                { pt: p2, label: 'Pt 2', color: '#2563eb', bg: 'rgba(37, 99, 235, 0.3)', textBg: '#eff6ff', border: '#bfdbfe', offset: { x: -24, y: 14 } },
-                { pt: p3, label: 'Pt 3', color: '#ea580c', bg: 'rgba(234, 88, 12, 0.3)', textBg: '#fff7ed', border: '#ffedd5', offset: { x: -24, y: -18 } },
-                { pt: p4, label: 'Pt 4', color: '#7c3aed', bg: 'rgba(124, 58, 237, 0.3)', textBg: '#f5f3ff', border: '#ddd6fe', offset: { x: 24, y: -18 } },
-                { pt: p5, label: 'Pt 5', color: '#059669', bg: 'rgba(5, 150, 105, 0.3)', textBg: '#ecfdf5', border: '#a7f3d0', offset: { x: 0, y: -24 } }
+                { pt: p1, raw: airvibState.r1, label: 'Pt 1', color: '#dc2626', textBg: '#fef2f2', border: '#fca5a5', offset: { x: 22, y: 18 } },
+                { pt: p2, raw: airvibState.r2, label: 'Pt 2', color: '#2563eb', textBg: '#eff6ff', border: '#93c5fd', offset: { x: -24, y: 16 } },
+                { pt: p3, raw: airvibState.r3, label: 'Pt 3', color: '#ea580c', textBg: '#fff7ed', border: '#fdba74', offset: { x: -24, y: -18 } },
+                { pt: p4, raw: airvibState.r4, label: 'Pt 4', color: '#7c3aed', textBg: '#f5f3ff', border: '#c4b5fd', offset: { x: 24, y: -18 } },
+                { pt: p5, raw: airvibState.r5, label: 'Pt 5', color: '#059669', textBg: '#ecfdf5', border: '#6ee7b7', offset: { x: 0, y: -24 } }
             ];
 
-            // Step 1: Render Text Label Badges FIRST (Lower Layer)
+            const labelLayer = svg.append('g').attr('class', 'polar-labels');
+            const dotLayer = svg.append('g').attr('class', 'polar-dots');
+
             pointsData.forEach(item => {
                 if (!item.pt) return;
                 const dx = item.pt.x - cx;
                 const dy = item.pt.y - cy;
-                const dist = Math.sqrt(dx * dx + dy * dy);
+                const dist = Math.hypot(dx, dy);
 
                 let tx = item.pt.x + item.offset.x;
                 let ty = item.pt.y + item.offset.y;
-
-                if (dist > 10) {
-                    tx = item.pt.x + (dx / dist) * 24 + item.offset.x * 0.4;
-                    ty = item.pt.y + (dy / dist) * 24 + item.offset.y * 0.4;
+                if (dist > 12) {
+                    tx = item.pt.x + (dx / dist) * 28 + item.offset.x * 0.45;
+                    ty = item.pt.y + (dy / dist) * 28 + item.offset.y * 0.45;
                 }
 
-                drawPolarTextBadge(ctx, item.label, tx, ty, item.color, item.textBg, item.border);
-            });
+                const badgeText = `${item.label} (${item.raw.ips.toFixed(2)})`;
+                drawSvgBadge(labelLayer, badgeText, tx, ty, item.color, item.textBg, item.border);
 
-            // Step 2: Render Pulsing Dots LAST (Topmost Layer - Guarantees 0% Occlusion)
-            const pulseR = 6 + Math.sin(animTime * 3.5) * 2.5;
-            pointsData.forEach(item => {
-                if (!item.pt) return;
+                dotLayer.append('circle')
+                    .attr('class', 'pulse-ring')
+                    .attr('cx', item.pt.x).attr('cy', item.pt.y)
+                    .attr('r', 10)
+                    .attr('fill', item.color);
 
-                // Glowing Outer Ring
-                ctx.beginPath();
-                ctx.arc(item.pt.x, item.pt.y, pulseR + 4, 0, 2 * Math.PI);
-                ctx.fillStyle = item.bg;
-                ctx.fill();
-
-                // Center Solid Pulsing Dot
-                ctx.beginPath();
-                ctx.arc(item.pt.x, item.pt.y, 6, 0, 2 * Math.PI);
-                ctx.fillStyle = item.color;
-                ctx.fill();
-
-                // High Contrast White & Dark Border Ring
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 2.5;
-                ctx.stroke();
-
-                ctx.strokeStyle = item.color;
-                ctx.lineWidth = 1;
-                ctx.stroke();
+                dotLayer.append('circle')
+                    .attr('cx', item.pt.x).attr('cy', item.pt.y)
+                    .attr('r', 6.5)
+                    .attr('fill', item.color)
+                    .attr('stroke', '#ffffff')
+                    .attr('stroke-width', 2.5);
             });
         }
 
-        function drawPolarTextBadge(ctx, text, x, y, textColor, bgColor, borderColor) {
-            ctx.save();
-            ctx.font = 'bold 14px sans-serif';
-            const metrics = ctx.measureText(text);
-            const paddingX = 6;
-            const h = 18;
-            const w = metrics.width + paddingX * 2;
-
-            ctx.fillStyle = bgColor;
-            ctx.strokeStyle = borderColor;
-            ctx.lineWidth = 1;
-
-            ctx.beginPath();
-            if (ctx.roundRect) {
-                ctx.roundRect(x - w / 2, y - h / 2, w, h, 4);
-            } else {
-                ctx.rect(x - w / 2, y - h / 2, w, h);
-            }
-            ctx.fill();
-            ctx.stroke();
-
-            ctx.fillStyle = textColor;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(text, x, y);
-            ctx.restore();
-        }
-
-        function drawArrowhead(ctx, from, to, color, headlen = 12) {
-            const dx = to.x - from.x;
-            const dy = to.y - from.y;
-            const angle = Math.atan2(dy, dx);
-            ctx.fillStyle = color;
-            ctx.beginPath();
-            ctx.moveTo(to.x, to.y);
-            ctx.lineTo(to.x - headlen * Math.cos(angle - Math.PI / 6), to.y - headlen * Math.sin(angle - Math.PI / 6));
-            ctx.lineTo(to.x - headlen * Math.cos(angle + Math.PI / 6), to.y - headlen * Math.sin(angle + Math.PI / 6));
-            ctx.closePath();
-            ctx.fill();
-        }
-
         // ---------------------------------------------------------
-        // Drawing Integrated Diagram (Helicopter + Accelerometer Orientation Dial)
+        // Lossless Vector SVG Renderer: Rotor & Accelerometer Orientation
+        // Blade B (Blue #0284c7) at 0° (Nose/Top); Blade A (Red #dc2626) at 180° (Tail/Bottom)
         // ---------------------------------------------------------
-        function updateDiagrams() {
-            const dirElem = document.getElementById('rotor_direction');
-            if (dirElem) airvibState.direction = dirElem.value;
-            
-            const accSelect = document.getElementById('acc_orientation');
-            if (accSelect) airvibState.accOrientation = parseInt(accSelect.value) || 0;
-            
-            drawCombinedDiagram();
-        }
+        function renderCombinedOrientationSvg() {
+            const svg = d3.select('#combinedSvg');
+            svg.selectAll('*').remove();
 
-        function drawCombinedDiagram() {
-            const canvas = document.getElementById('combinedCanvas');
-            if (!canvas) return;
-            const ctx = canvas.getContext('2d');
-            const w = canvas.width, h = canvas.height;
-            const cx = w / 2, cy = h / 2;
-            const rDial = 190;
+            const cx = 280, cy = 225;
+            const rDial = 160;
+            const rotOffset = airvibState.accOrientation || 0;
+            const isCW = airvibState.direction === 'CW';
 
-            ctx.clearRect(0, 0, w, h);
+            // 1. Rotor Disc Boundary
+            svg.append('circle')
+                .attr('cx', cx).attr('cy', cy).attr('r', 110)
+                .attr('fill', 'none')
+                .attr('stroke', '#cbd5e1')
+                .attr('stroke-width', 1.5)
+                .attr('stroke-dasharray', '5,4');
 
-            // Calculate rotation angle for 12H (0°)
-            const rotOffset = (airvibState.accOrientation || 0);
-            let visualDegZero = (airvibState.direction === 'CW') ? rotOffset : -rotOffset;
-            let radZero = (visualDegZero - 90) * Math.PI / 180;
+            // Nose Reference Axis (0°)
+            svg.append('line')
+                .attr('x1', cx).attr('y1', cy - 125)
+                .attr('x2', cx).attr('y2', cy - 55)
+                .attr('stroke', '#94a3b8')
+                .attr('stroke-width', 1.2)
+                .attr('stroke-dasharray', '3,3');
 
-            // 1. Inner Rotor Disc Boundary
-            const rDisc = 130;
-            ctx.beginPath();
-            ctx.arc(cx, cy, rDisc, 0, 2 * Math.PI);
-            ctx.strokeStyle = '#e2e8f0';
-            ctx.setLineDash([4, 4]);
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
-            ctx.setLineDash([]);
+            // 2. Helicopter Silhouette (Fixed Nose Up = 0°)
+            const heli = svg.append('g').attr('transform', `translate(${cx}, ${cy})`);
 
-            // Landing Skids (Side rails & cross struts based on reference silhouette)
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.moveTo(cx - 30, cy - 24); ctx.lineTo(cx - 30, cy + 32);
-            ctx.moveTo(cx + 30, cy - 24); ctx.lineTo(cx + 30, cy + 32);
-            ctx.stroke();
+            // Landing Skids
+            heli.append('path')
+                .attr('d', 'M -26 -20 L -26 28 M 26 -20 L 26 28 M -26 -8 L -16 -8 M -26 15 L -14 15 M 26 -8 L 16 -8 M 26 15 L 14 15')
+                .attr('stroke', '#0f172a')
+                .attr('stroke-width', 2.2)
+                .attr('fill', 'none');
 
-            ctx.lineWidth = 1.8;
-            ctx.beginPath();
-            ctx.moveTo(cx - 30, cy - 10); ctx.lineTo(cx - 18, cy - 10);
-            ctx.moveTo(cx - 30, cy + 18); ctx.lineTo(cx - 16, cy + 18);
-            ctx.moveTo(cx + 30, cy - 10); ctx.lineTo(cx + 18, cy - 10);
-            ctx.moveTo(cx + 30, cy + 18); ctx.lineTo(cx + 16, cy + 18);
-            ctx.stroke();
+            // Fuselage & Tail Boom
+            heli.append('path')
+                .attr('d', 'M 0 -50 C 17 -48 21 -31 21 -8 C 21 13 15 32 4.2 54 L 3 102 L -3 102 L -4.2 54 C -15 32 -21 13 -21 -8 C -21 -31 -17 -48 0 -50 Z')
+                .attr('fill', '#0f172a');
 
-            // Streamlined Fuselage Silhouette Body (Inspired by reference vector)
-            ctx.fillStyle = '#0f172a';
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 1.5;
+            // Cockpit Windshields & Windows
+            heli.append('path')
+                .attr('d', 'M -2 -45 C -10 -43 -14 -34 -13 -27 L -2 -27 Z M 2 -45 C 10 -43 14 -34 13 -27 L 2 -27 Z')
+                .attr('fill', '#ffffff');
+            heli.append('rect').attr('x', -10).attr('y', -23).attr('width', 8).attr('height', 16).attr('fill', '#ffffff');
+            heli.append('rect').attr('x', 2).attr('y', -23).attr('width', 8).attr('height', 16).attr('fill', '#ffffff');
 
-            ctx.beginPath();
-            ctx.moveTo(cx, cy - 58); // Rounded Nose
-            ctx.bezierCurveTo(cx + 20, cy - 56, cx + 25, cy - 36, cx + 25, cy - 10);
-            ctx.bezierCurveTo(cx + 25, cy + 15, cx + 18, cy + 38, cx + 5, cy + 62);
-            ctx.lineTo(cx + 3.5, cy + 118); // Right tail boom
-            ctx.lineTo(cx - 3.5, cy + 118); // Left tail boom
-            ctx.lineTo(cx - 5, cy + 62);
-            ctx.bezierCurveTo(cx - 18, cy + 38, cx - 25, cy + 15, cx - 25, cy - 10);
-            ctx.bezierCurveTo(cx - 25, cy - 36, cx - 20, cy - 56, cx, cy - 58);
-            ctx.closePath();
-            ctx.fill();
+            // Horizontal Stabilizer & Tail Rotor
+            heli.append('rect').attr('x', -23).attr('y', 80).attr('width', 46).attr('height', 4.5).attr('fill', '#0f172a');
+            heli.append('rect').attr('x', -25).attr('y', 74).attr('width', 3.2).attr('height', 16).attr('fill', '#0f172a');
+            heli.append('rect').attr('x', 21.8).attr('y', 74).attr('width', 3.2).attr('height', 16).attr('fill', '#0f172a');
+            heli.append('rect').attr('x', -9).attr('y', 100).attr('width', 18).attr('height', 2.5).attr('fill', '#0f172a');
+            heli.append('rect').attr('x', -1.4).attr('y', 95).attr('width', 2.8).attr('height', 13).attr('fill', '#0f172a');
 
-            // Cockpit Windshield White Window Cutouts
-            ctx.fillStyle = '#ffffff';
+            // 3. Fixed 2-Blade Main Rotor Reference:
+            // Blade B (Blue #0284c7) at 0° (Top / Nose)
+            heli.append('path')
+                .attr('d', 'M -3 0 L -4 -15 L -5.5 -22 L -4.5 -95 L 4.5 -95 L 5.5 -22 L 4 -15 L 3 0 Z')
+                .attr('fill', '#0284c7')
+                .attr('stroke', '#ffffff')
+                .attr('stroke-width', 1.2);
 
-            // Front Windshield Left & Right
-            ctx.beginPath();
-            ctx.moveTo(cx - 2, cy - 53);
-            ctx.bezierCurveTo(cx - 12, cy - 51, cx - 17, cy - 40, cx - 15, cy - 31);
-            ctx.lineTo(cx - 2, cy - 31);
-            ctx.closePath();
-            ctx.fill();
+            // Blade A (Red #dc2626) at 180° (Bottom / Tail)
+            heli.append('path')
+                .attr('d', 'M -3 0 L -4 15 L -5.5 22 L -4.5 92 L 4.5 92 L 5.5 22 L 4 15 L 3 0 Z')
+                .attr('fill', '#dc2626')
+                .attr('stroke', '#ffffff')
+                .attr('stroke-width', 1.2);
 
-            ctx.beginPath();
-            ctx.moveTo(cx + 2, cy - 53);
-            ctx.bezierCurveTo(cx + 12, cy - 51, cx + 17, cy - 40, cx + 15, cy - 31);
-            ctx.lineTo(cx + 2, cy - 31);
-            ctx.closePath();
-            ctx.fill();
+            // Rotor Hub Cap
+            heli.append('circle').attr('cx', 0).attr('cy', 0).attr('r', 7.5).attr('fill', '#0f172a').attr('stroke', '#ffffff').attr('stroke-width', 2);
+            heli.append('circle').attr('cx', 0).attr('cy', 0).attr('r', 2.8).attr('fill', '#ffffff');
 
-            // Side Windows
-            ctx.beginPath();
-            ctx.moveTo(cx - 17, cy - 29);
-            ctx.lineTo(cx - 21, cy - 29);
-            ctx.bezierCurveTo(cx - 22, cy - 18, cx - 21, cy - 10, cx - 18, cy - 4);
-            ctx.lineTo(cx - 16, cy - 4);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.beginPath();
-            ctx.moveTo(cx + 17, cy - 29);
-            ctx.lineTo(cx + 21, cy - 29);
-            ctx.bezierCurveTo(cx + 22, cy - 18, cx + 21, cy - 10, cx + 18, cy - 4);
-            ctx.lineTo(cx + 16, cy - 4);
-            ctx.closePath();
-            ctx.fill();
-
-            // Upper Roof Windows
-            ctx.beginPath();
-            ctx.rect(cx - 12, cy - 27, 9, 20);
-            ctx.rect(cx + 3, cy - 27, 9, 20);
-            ctx.fill();
-
-            // Deck Hatch & Tail Seam Accent Lines
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1.2;
-            ctx.beginPath();
-            ctx.ellipse(cx, cy + 8, 7, 12, 0, 0, 2 * Math.PI);
-            ctx.stroke();
-
-            ctx.beginPath();
-            ctx.moveTo(cx, cy + 45);
-            ctx.lineTo(cx, cy + 112);
-            ctx.stroke();
-
-            // Horizontal Stabilizer with Vertical End-Plates
-            ctx.fillStyle = '#0f172a';
-            ctx.beginPath();
-            ctx.rect(cx - 27, cy + 92, 54, 6);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.rect(cx - 29, cy + 85, 4, 20);
-            ctx.rect(cx + 25, cy + 85, 4, 20);
-            ctx.fill();
-
-            // Tail Rotor (at bottom)
-            ctx.beginPath();
-            ctx.rect(cx - 11, cy + 116, 22, 3);
-            ctx.rect(cx - 1.5, cy + 110, 3, 15);
-            ctx.fill();
-
-            // Synchronized 2-Blade Main Rotor
-            const rBladeA = 110;
-            const rBladeB = 106;
-
-            function drawRotorBlade(angleRad, length, mainColor) {
-                ctx.save();
-                ctx.translate(cx, cy);
-                ctx.rotate(angleRad);
-
-                // Root Pitch Grip / Sleeve
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 1.2;
-                ctx.beginPath();
-                ctx.moveTo(0, -3);
-                ctx.lineTo(16, -4);
-                ctx.lineTo(24, -6);
-                ctx.lineTo(length, -5);
-                ctx.lineTo(length, 5);
-                ctx.lineTo(24, 6);
-                ctx.lineTo(16, 4);
-                ctx.lineTo(0, 3);
-                ctx.closePath();
-                ctx.fillStyle = mainColor;
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.restore();
-            }
-
-            // Blade A (0°) - Pink accent
-            drawRotorBlade(radZero, rBladeA, '#ec4899');
-
-            // Blade B (180°) - Blue accent
-            drawRotorBlade(radZero + Math.PI, rBladeB, '#0284c7');
-
-            // Center Rotor Hub Cap (Double Circle like reference image)
-            ctx.beginPath();
-            ctx.arc(cx, cy, 8.5, 0, 2 * Math.PI);
-            ctx.fillStyle = '#0f172a';
-            ctx.fill();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            ctx.beginPath();
-            ctx.arc(cx, cy, 3.5, 0, 2 * Math.PI);
-            ctx.fillStyle = '#ffffff';
-            ctx.fill();
-
-            // Direction Arrow Arc
-            ctx.strokeStyle = '#0284c7';
-            ctx.lineWidth = 2.5;
-            const rArrow = 82;
-            
-            let tipX, tipY, tangentAngle;
-
-            if (airvibState.direction === 'CCW') {
-                const startAngle = radZero - 0.15;
-                const endAngle = radZero - Math.PI / 2;
-                ctx.beginPath();
-                ctx.arc(cx, cy, rArrow, startAngle, endAngle, true);
-                ctx.stroke();
-
-                tipX = cx + rArrow * Math.cos(endAngle);
-                tipY = cy + rArrow * Math.sin(endAngle);
-                tangentAngle = endAngle - Math.PI / 2;
+            // Direction Arrow Arc (CCW or CW)
+            const rArrow = 70;
+            if (!isCW) {
+                const a1 = (-15 - 90) * Math.PI / 180;
+                const a2 = (-85 - 90) * Math.PI / 180;
+                const x1 = rArrow * Math.cos(a1), y1 = rArrow * Math.sin(a1);
+                const x2 = rArrow * Math.cos(a2), y2 = rArrow * Math.sin(a2);
+                heli.append('path')
+                    .attr('d', `M ${x1} ${y1} A ${rArrow} ${rArrow} 0 0 0 ${x2} ${y2}`)
+                    .attr('fill', 'none').attr('stroke', '#0284c7').attr('stroke-width', 2.4);
+                heli.append('polygon')
+                    .attr('points', '0,7 -4.5,-5.5 0,-2.5 4.5,-5.5')
+                    .attr('fill', '#0284c7')
+                    .attr('transform', `translate(${x2}, ${y2}) rotate(5)`);
             } else {
-                const startAngle = radZero + 0.15;
-                const endAngle = radZero + Math.PI / 2;
-                ctx.beginPath();
-                ctx.arc(cx, cy, rArrow, startAngle, endAngle, false);
-                ctx.stroke();
-
-                tipX = cx + rArrow * Math.cos(endAngle);
-                tipY = cy + rArrow * Math.sin(endAngle);
-                tangentAngle = endAngle + Math.PI / 2;
+                const a1 = (15 - 90) * Math.PI / 180;
+                const a2 = (85 - 90) * Math.PI / 180;
+                const x1 = rArrow * Math.cos(a1), y1 = rArrow * Math.sin(a1);
+                const x2 = rArrow * Math.cos(a2), y2 = rArrow * Math.sin(a2);
+                heli.append('path')
+                    .attr('d', `M ${x1} ${y1} A ${rArrow} ${rArrow} 0 0 1 ${x2} ${y2}`)
+                    .attr('fill', 'none').attr('stroke', '#0284c7').attr('stroke-width', 2.4);
+                heli.append('polygon')
+                    .attr('points', '0,7 -4.5,-5.5 0,-2.5 4.5,-5.5')
+                    .attr('fill', '#0284c7')
+                    .attr('transform', `translate(${x2}, ${y2}) rotate(-5)`);
             }
 
-            // Solid Triangular Arrowhead Tip
-            ctx.save();
-            ctx.translate(tipX, tipY);
-            ctx.rotate(tangentAngle);
-            ctx.fillStyle = '#0284c7';
-            ctx.beginPath();
-            ctx.moveTo(8, 0);       // Front tip
-            ctx.lineTo(-6, -5.5);   // Back left
-            ctx.lineTo(-3, 0);      // Inner notch
-            ctx.lineTo(-6, 5.5);    // Back right
-            ctx.closePath();
-            ctx.fill();
-            ctx.restore();
-
-            // Helper function to draw rounded badge with crisp text
-            function drawTextBadge(text, x, y, textColor, bgColor, borderColor) {
-                ctx.save();
-                ctx.font = 'bold 12px sans-serif';
-                const metrics = ctx.measureText(text);
-                const paddingX = 7;
-                const h = 20;
-                const w = metrics.width + paddingX * 2;
-
-                ctx.fillStyle = bgColor;
-                ctx.strokeStyle = borderColor;
-                ctx.lineWidth = 1;
-
-                ctx.beginPath();
-                if (ctx.roundRect) {
-                    ctx.roundRect(x - w / 2, y - h / 2, w, h, 4);
-                } else {
-                    ctx.rect(x - w / 2, y - h / 2, w, h);
-                }
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.fillStyle = textColor;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(text, x, y);
-                ctx.restore();
+            // Blade Badges (Blade B = 0° at Top, Blade A = 180° at Bottom)
+            function drawFixedBadge(text, x, y, tc, bg, bc) {
+                const g = heli.append('g').attr('transform', `translate(${x}, ${y})`);
+                const bw = text.length * 7.2 + 12;
+                g.append('rect').attr('x', -bw / 2).attr('y', -9.5).attr('width', bw).attr('height', 19).attr('rx', 4).attr('fill', bg).attr('stroke', bc);
+                g.append('text').attr('x', 0).attr('y', 1).attr('text-anchor', 'middle').attr('dominant-baseline', 'middle').attr('fill', tc).attr('font-size', '11px').attr('font-weight', '800').text(text);
             }
+            drawFixedBadge('Blade B (0°)', -64, -62, '#0284c7', '#f0f9ff', '#bae6fd');
+            drawFixedBadge('Blade A (180°)', 68, 56, '#dc2626', '#fef2f2', '#fca5a5');
 
-            // Calculate badge positions offset cleanly to the side of the blade vector
-            const perpX = -Math.sin(radZero);
-            const perpY = Math.cos(radZero);
+            // 4. Outer Accelerometer Dial & Sensor Mount
+            const visualDegZero = isCW ? rotOffset : -rotOffset;
+            const radZero = (visualDegZero - 90) * Math.PI / 180;
+            const sensorX = cx + rDial * Math.cos(radZero);
+            const sensorY = cy + rDial * Math.sin(radZero);
 
-            // Blade A Badge Position
-            const distA = rBladeA * 0.62;
-            const badgeAx = cx + Math.cos(radZero) * distA + perpX * 38;
-            const badgeAy = cy + Math.sin(radZero) * distA + perpY * 38;
-            drawTextBadge('Blade A (0°)', badgeAx, badgeAy, '#db2777', '#fdf2f8', '#fbcfe8');
+            const sensorG = svg.append('g')
+                .attr('transform', `translate(${sensorX}, ${sensorY}) rotate(${visualDegZero})`);
 
-            // Blade B Badge Position
-            const distB = rBladeB * 0.62;
-            const badgeBx = cx - Math.cos(radZero) * distB - perpX * 38;
-            const badgeBy = cy - Math.sin(radZero) * distB - perpY * 38;
-            drawTextBadge('Blade B (180°)', badgeBx, badgeBy, '#0284c7', '#f0f9ff', '#bae6fd');
-
-            // 2. Outer Accelerometer Dial & Sensor Mount
-            let sensorMountX = cx + rDial * Math.cos(radZero);
-            let sensorMountY = cy + rDial * Math.sin(radZero);
-
-            ctx.save();
-            ctx.translate(sensorMountX, sensorMountY);
-            ctx.rotate(radZero + Math.PI / 2);
-
-            // Accelerometer Vector Icon (Corrected Structural Orientation)
-            // 1. Top BNC Connector
-            ctx.fillStyle = '#ffffff';
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.rect(-4, -26, 8, 6);
-            ctx.fill();
-            ctx.stroke();
-
-            // 2. Main Sensor Body
-            ctx.fillStyle = '#ffffff';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.rect(-13, -20, 26, 16);
-            ctx.fill();
-            ctx.stroke();
-
-            // Red Up Arrow inside sensor body pointing vertically UP
-            ctx.fillStyle = '#ef4444';
-            ctx.beginPath();
-            ctx.moveTo(0, -17);
-            ctx.lineTo(-3.5, -11);
-            ctx.lineTo(-1.5, -11);
-            ctx.lineTo(-1.5, -6);
-            ctx.lineTo(1.5, -6);
-            ctx.lineTo(1.5, -11);
-            ctx.lineTo(3.5, -11);
-            ctx.closePath();
-            ctx.fill();
-
-            // 3. Hex Nut Base / Shoulder
-            ctx.fillStyle = '#ffffff';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.rect(-10, -4, 20, 7);
-            ctx.fill();
-            ctx.stroke();
-
-            // 4. Threaded Mounting Stud (螺牙圖樣填滿)
-            ctx.fillStyle = '#f1f5f9';
-            ctx.beginPath();
-            ctx.rect(-5, 3, 10, 9);
-            ctx.fill();
-            ctx.stroke();
-
-            // Horizontal thread lines
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 1;
-            for (let ty = 5; ty <= 10; ty += 2) {
-                ctx.beginPath();
-                ctx.moveTo(-4.5, ty);
-                ctx.lineTo(4.5, ty);
-                ctx.stroke();
-            }
-
-            ctx.restore();
+            sensorG.append('rect').attr('x', -3.5).attr('y', -24).attr('width', 7).attr('height', 5.5).attr('fill', '#ffffff').attr('stroke', '#0f172a').attr('stroke-width', 1.4);
+            sensorG.append('rect').attr('x', -12).attr('y', -18.5).attr('width', 24).attr('height', 15).attr('fill', '#ffffff').attr('stroke', '#0f172a').attr('stroke-width', 1.8);
+            sensorG.append('polygon').attr('points', '0,-15.5 -3.2,-10 -1.4,-10 -1.4,-5.5 1.4,-5.5 1.4,-10 3.2,-10').attr('fill', '#ef4444');
+            sensorG.append('rect').attr('x', -9).attr('y', -3.5).attr('width', 18).attr('height', 6.5).attr('fill', '#ffffff').attr('stroke', '#0f172a').attr('stroke-width', 1.4);
+            sensorG.append('rect').attr('x', -4.5).attr('y', 3).attr('width', 9).attr('height', 8).attr('fill', '#f1f5f9').attr('stroke', '#0f172a').attr('stroke-width', 1.4);
+            [5, 7.2, 9.4].forEach(ty => {
+                sensorG.append('line').attr('x1', -4).attr('y1', ty).attr('x2', 4).attr('y2', ty).attr('stroke', '#0f172a').attr('stroke-width', 1);
+            });
 
             // Dial Ticks & Hour/Degree Texts
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-
+            const dialG = svg.append('g');
             for (let i = 0; i < 12; i++) {
-                let clock = (i === 0) ? 12 : i;
-                let deg = i * 30;
+                const clock = (i === 0) ? 12 : i;
+                const deg = i * 30;
+                const visualDeg = isCW ? (deg + rotOffset) : (-deg - rotOffset);
+                const rad = (visualDeg - 90) * Math.PI / 180;
 
-                let visualDeg = (airvibState.direction === 'CW') ? deg + rotOffset : -deg - rotOffset;
-                let rad = (visualDeg - 90) * Math.PI / 180;
+                const xOut = cx + rDial * Math.cos(rad);
+                const yOut = cy + rDial * Math.sin(rad);
+                const xIn = cx + (rDial - 9) * Math.cos(rad);
+                const yIn = cy + (rDial - 9) * Math.sin(rad);
 
-                let xOut = cx + rDial * Math.cos(rad);
-                let yOut = cy + rDial * Math.sin(rad);
-                let xIn = cx + (rDial - 10) * Math.cos(rad);
-                let yIn = cy + (rDial - 10) * Math.sin(rad);
+                dialG.append('line')
+                    .attr('x1', xIn).attr('y1', yIn)
+                    .attr('x2', xOut).attr('y2', yOut)
+                    .attr('stroke', '#0f172a')
+                    .attr('stroke-width', (clock % 3 === 0) ? 2.2 : 1.3);
 
-                ctx.strokeStyle = '#0f172a';
-                ctx.lineWidth = (clock % 3 === 0) ? 2.5 : 1.5;
-                ctx.beginPath();
-                ctx.moveTo(xIn, yIn); ctx.lineTo(xOut, yOut);
-                ctx.stroke();
-
-                // Sub-ticks
                 for (let m = 1; m <= 3; m++) {
-                    let subDeg = deg + m * 7.5;
-                    let subVisual = (airvibState.direction === 'CW') ? subDeg + rotOffset : -subDeg - rotOffset;
-                    let subRad = (subVisual - 90) * Math.PI / 180;
-                    let sx1 = cx + rDial * Math.cos(subRad);
-                    let sy1 = cy + rDial * Math.sin(subRad);
-                    let sx2 = cx + (rDial - 5) * Math.cos(subRad);
-                    let sy2 = cy + (rDial - 5) * Math.sin(subRad);
-
-                    ctx.strokeStyle = '#94a3b8';
-                    ctx.lineWidth = 1;
-                    ctx.beginPath();
-                    ctx.moveTo(sx1, sy1); ctx.lineTo(sx2, sy2);
-                    ctx.stroke();
+                    const subDeg = deg + m * 7.5;
+                    const subVisual = isCW ? (subDeg + rotOffset) : (-subDeg - rotOffset);
+                    const subRad = (subVisual - 90) * Math.PI / 180;
+                    dialG.append('line')
+                        .attr('x1', cx + rDial * Math.cos(subRad))
+                        .attr('y1', cy + rDial * Math.sin(subRad))
+                        .attr('x2', cx + (rDial - 4.5) * Math.cos(subRad))
+                        .attr('y2', cy + (rDial - 4.5) * Math.sin(subRad))
+                        .attr('stroke', '#94a3b8')
+                        .attr('stroke-width', 1);
                 }
 
-                // Push out hour text dynamically at the position where accelerometer is mounted
-                let isAccPos = (deg === 0);
-                let textDist = isAccPos ? rDial + 52 : rDial + 26;
-                let lx = cx + textDist * Math.cos(rad);
-                let ly = cy + textDist * Math.sin(rad);
+                const isAccPos = (deg === 0);
+                const textDist = isAccPos ? (rDial + 44) : (rDial + 22);
+                const lx = cx + textDist * Math.cos(rad);
+                const ly = cy + textDist * Math.sin(rad);
 
-                ctx.fillStyle = '#0f172a';
-                ctx.font = 'bold 13px sans-serif';
-                ctx.fillText(`${clock}H`, lx, ly - 6);
+                dialG.append('text')
+                    .attr('x', lx).attr('y', ly - 5.5)
+                    .attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
+                    .attr('fill', isAccPos ? '#dc2626' : '#0f172a')
+                    .attr('font-size', '12px').attr('font-weight', '800')
+                    .text(`${clock}H`);
 
-                ctx.fillStyle = '#64748b';
-                ctx.font = '11px sans-serif';
-                ctx.fillText(`${deg}°`, lx, ly + 8);
+                dialG.append('text')
+                    .attr('x', lx).attr('y', ly + 7.5)
+                    .attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
+                    .attr('fill', '#64748b')
+                    .attr('font-size', '10px').attr('font-weight', '600')
+                    .text(`${deg}°`);
             }
         }
 
         // ---------------------------------------------------------
-        // Utilities & Export Report Functions
+        // High-Resolution Exports (Lossless SVG + 600 DPI 2400px PNG)
         // ---------------------------------------------------------
-        function resetData() {
-            document.getElementById('run1_ips').value = '';
-            document.getElementById('run1_clock').value = '';
-            document.getElementById('trial_mass').value = '';
-            document.getElementById('trial_clock').value = '';
-            document.getElementById('run2_ips').value = '';
-            document.getElementById('run2_clock').value = '';
+        function downloadPolarSVG() {
+            const svgEl = document.getElementById('polarSvg');
+            if (!svgEl) return;
+            const serializer = new XMLSerializer();
+            let source = serializer.serializeToString(svgEl);
+            if (!source.match(/^<svg[^>]+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)) {
+                source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+            }
+            const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `AIRVIB_Polar_Chart_${airvibState.meta?.aircraft || '2Blade'}.svg`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
 
-            const r2Corr = document.getElementById('r2_corr');
-            if (r2Corr) r2Corr.value = '';
+        function downloadPolarHighResPNG() {
+            const svgEl = document.getElementById('polarSvg');
+            if (!svgEl) return;
+            const serializer = new XMLSerializer();
+            let source = serializer.serializeToString(svgEl);
+            if (!source.match(/^<svg[^>]+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)) {
+                source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+            }
 
-            ['r3', 'r4', 'r5'].forEach(r => {
-                const p = document.getElementById(`${r}_peak`);
-                const ph = document.getElementById(`${r}_phase`);
-                const c = document.getElementById(`${r}_corr`);
-                if (p) p.value = '';
-                if (ph) ph.value = '';
-                if (c) c.value = '';
+            const img = new Image();
+            const svgBlob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+
+            img.onload = function () {
+                const exportSize = 2400;
+                const canvas = document.createElement('canvas');
+                canvas.width = exportSize;
+                canvas.height = exportSize;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, exportSize, exportSize);
+                ctx.drawImage(img, 0, 0, exportSize, exportSize);
+                URL.revokeObjectURL(url);
+
+                const pngUrl = canvas.toDataURL('image/png');
+                const a = document.createElement('a');
+                a.href = pngUrl;
+                a.download = `AIRVIB_Polar_Chart_600DPI_${airvibState.meta?.aircraft || '2Blade'}.png`;
+                a.click();
+            };
+            img.src = url;
+        }
+
+        // ---------------------------------------------------------
+        // Reset All & A4 Print Export
+        // ---------------------------------------------------------
+        function resetAllData() {
+            try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+            airvibState = createEmptyState();
+
+            ['meta_aircraft', 'meta_date', 'meta_tech',
+             'run1_ips', 'run1_clock', 'trial_mass', 'trial_clock',
+             'run2_ips', 'run2_clock', 'r2_corr',
+             'r3_peak', 'r3_phase', 'r3_corr',
+             'r4_peak', 'r4_phase', 'r4_corr',
+             'r5_peak', 'r5_phase', 'r5_corr'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
             });
 
-            updateRecordTable();
-            handleClockInput('run1');
-            handleClockInput('trial');
-            handleClockInput('run2');
+            document.getElementById('rotor_direction').value = 'CCW';
+            document.getElementById('acc_orientation').value = '0';
+
+            refreshClockBadgesOnly('run1', null);
+            refreshClockBadgesOnly('trial', null);
+            refreshClockBadgesOnly('run2', null);
+
+            renderCombinedOrientationSvg();
+            calculateBalancing();
         }
 
         function exportReport() {
-            updateRecordTable();
+            calculateBalancing();
 
-            const dirElem = document.getElementById('rotor_direction');
-            const airElem = document.getElementById('meta_aircraft');
-            const dateElem = document.getElementById('meta_date');
-            const techElem = document.getElementById('meta_tech');
+            const dirVal = document.getElementById('rotor_direction')?.value || 'CCW';
+            const accVal = document.getElementById('acc_orientation')?.value || '0';
+            const airVal = document.getElementById('meta_aircraft')?.value || '--';
+            const dateVal = document.getElementById('meta_date')?.value || '--';
+            const techVal = document.getElementById('meta_tech')?.value || '--';
 
-            document.getElementById('prt_dir').innerText = dirElem ? dirElem.value : 'CCW';
-            document.getElementById('prt_aircraft').innerText = (airElem && airElem.value) ? airElem.value : '--';
-            document.getElementById('prt_date').innerText = (dateElem && dateElem.value) ? dateElem.value : new Date().toLocaleDateString('zh-TW');
-            document.getElementById('prt_tech').innerText = (techElem && techElem.value) ? techElem.value : '--';
+            document.getElementById('prt_dir').innerText = dirVal;
+            document.getElementById('prt_acc').innerText = `${accVal}°`;
+            document.getElementById('prt_aircraft').innerText = airVal;
+            document.getElementById('prt_date').innerText = dateVal;
+            document.getElementById('prt_tech').innerText = techVal;
 
-            document.getElementById('prt_r1').innerText = (airvibState.r1.ips !== null) ? `${airvibState.r1.ips.toFixed(2)} IPS @ ${(airvibState.r1.clockRaw || '--').toUpperCase()}` : '--';
-            document.getElementById('prt_trial').innerText = (airvibState.trial.mass !== null) ? `${airvibState.trial.mass}g @ ${(airvibState.trial.clockRaw || '--').toUpperCase()}` : '--';
-            document.getElementById('prt_r2').innerText = (airvibState.r2.ips !== null) ? `${airvibState.r2.ips.toFixed(2)} IPS @ ${(airvibState.r2.clockRaw || '--').toUpperCase()}` : '--';
+            document.getElementById('prt_r1').innerText = (airvibState.r1.ips !== null)
+                ? `${airvibState.r1.ips.toFixed(2)} IPS @ ${(airvibState.r1.clockRaw || '--').toUpperCase()}` : '--';
+            document.getElementById('prt_trial').innerText = (airvibState.trial.mass !== null)
+                ? `${airvibState.trial.mass}g @ ${(airvibState.trial.clockRaw || '--').toUpperCase()}` : '--';
+            document.getElementById('prt_r2').innerText = (airvibState.r2.ips !== null)
+                ? `${airvibState.r2.ips.toFixed(2)} IPS @ ${(airvibState.r2.clockRaw || '--').toUpperCase()}` : '--';
 
-            document.getElementById('prt_solution').innerText = (airvibState.solution && airvibState.solution.mass !== null && !isNaN(airvibState.solution.mass))
-                ? `${airvibState.solution.mass.toFixed(1)}g @ ${airvibState.solution.targetClockRaw}`
-                : '--';
+            const sol = airvibState.solution;
+            document.getElementById('prt_sens').innerText = (sol && sol.sensitivity !== null)
+                ? `${sol.sensitivity.toFixed(1)} g/IPS` : '--';
+            document.getElementById('prt_solution').innerText = (sol && sol.mass !== null)
+                ? `${sol.mass.toFixed(1)}g @ ${sol.targetClockRaw} (${Math.round(sol.targetDeg)}°)` : '--';
+            document.getElementById('prt_solution_keep').innerText = (sol && sol.keepAddMass !== null)
+                ? `+${sol.keepAddMass.toFixed(1)}g @ ${sol.keepAddClock} (${Math.round(sol.keepAddDeg)}°)` : '--';
+            document.getElementById('prt_axial_proj').innerText = (sol && sol.axialMass !== null)
+                ? `Axial: ${sol.axialBlade} ${sol.axialMass.toFixed(1)}g | Chord/Pitch: ${sol.perpMass.toFixed(1)}g`
+                : 'Axial Projection: --';
 
-            // Table Summary Data (Rotations 1 to 5) with PASS / FAIL Status Badges
             document.getElementById('prt_tbl_r1_p').innerHTML = formatPrintIpsWithBadge(airvibState.r1.ips);
             document.getElementById('prt_tbl_r1_ph').innerText = airvibState.r1.clockRaw || '--';
-            if (airvibState.trial.mass !== null && !isNaN(airvibState.trial.mass) && airvibState.trial.clockRaw) {
-                document.getElementById('prt_tbl_r1_c').innerHTML = `<div class="inline-flex flex-wrap items-center justify-center gap-1"><span class="font-bold">${airvibState.trial.mass}g @ ${airvibState.trial.clockRaw.toUpperCase()}</span><span class="inline-block px-1 py-0.2 text-[9px] font-sans font-extrabold text-sky-800 bg-sky-100 border border-sky-400 rounded">Trial Mass</span></div>`;
+            if (airvibState.trial.mass !== null && airvibState.trial.clockRaw) {
+                document.getElementById('prt_tbl_r1_c').innerHTML = `<span class="font-bold">${airvibState.trial.mass}g @ ${airvibState.trial.clockRaw.toUpperCase()}</span> <span class="px-1 text-[8px] font-bold text-sky-800 bg-sky-100 border border-sky-400 rounded">Trial</span>`;
             } else {
                 document.getElementById('prt_tbl_r1_c').innerText = '--';
             }
@@ -1556,7 +1502,6 @@
             document.getElementById('prt_tbl_r2_ph').innerText = airvibState.r2.clockRaw || '--';
             document.getElementById('prt_tbl_r2_c').innerText = (airvibState.r2.corr && airvibState.r2.corr.trim() !== '') ? airvibState.r2.corr : '--';
 
-            // Rotations 3, 4, 5
             ['r3', 'r4', 'r5'].forEach(r => {
                 const data = airvibState[r] || {};
                 document.getElementById(`prt_tbl_${r}_p`).innerHTML = formatPrintIpsWithBadge(data.ips);
@@ -1564,17 +1509,21 @@
                 document.getElementById(`prt_tbl_${r}_c`).innerText = data.corr !== '' ? data.corr : '--';
             });
 
-            // Dual Chart Canvas Transfers
-            const polarCanvas = document.getElementById('polarChart');
-            if (polarCanvas) {
-                document.getElementById('prt_chart_img').src = polarCanvas.toDataURL('image/png');
-            }
-            const combinedCanvas = document.getElementById('combinedCanvas');
-            if (combinedCanvas) {
-                document.getElementById('prt_combined_img').src = combinedCanvas.toDataURL('image/png');
-            }
+            const combinedClone = document.getElementById('combinedSvg').cloneNode(true);
+            combinedClone.removeAttribute('id');
+            combinedClone.setAttribute('class', 'w-full h-full');
+            const combinedHolder = document.getElementById('prt_combined_svg_holder');
+            combinedHolder.innerHTML = '';
+            combinedHolder.appendChild(combinedClone);
 
-            setTimeout(() => { window.print(); }, 200);
+            const polarClone = document.getElementById('polarSvg').cloneNode(true);
+            polarClone.removeAttribute('id');
+            polarClone.setAttribute('class', 'w-full h-full');
+            const polarHolder = document.getElementById('prt_polar_svg_holder');
+            polarHolder.innerHTML = '';
+            polarHolder.appendChild(polarClone);
+
+            setTimeout(() => { window.print(); }, 150);
         }
     </script>
 </body>
