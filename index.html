@@ -34,6 +34,13 @@
     .svg-dot-blink {
       animation: softBlink 1.85s ease-in-out infinite;
     }
+    @keyframes dashFlow {
+      from { stroke-dashoffset: 16; }
+      to { stroke-dashoffset: 0; }
+    }
+    .svg-dash-flow {
+      animation: dashFlow 0.95s linear infinite;
+    }
     @page {
       size: A4 portrait;
       margin: 6mm 8mm;
@@ -57,6 +64,10 @@
       .svg-dot-blink {
         animation: none !important;
         opacity: 1 !important;
+      }
+      .svg-dash-flow {
+        animation: none !important;
+        stroke-dashoffset: 0 !important;
       }
     }
     .print-only { display: none; }
@@ -153,7 +164,7 @@
             </div>
           </div>
 
-          <!-- Aircraft Metadata Drawer (Expanded by default for easy report filling) -->
+          <!-- Aircraft Metadata Drawer -->
           <div id="meta_drawer" class="pt-2.5 border-t border-slate-100 grid grid-cols-3 gap-2">
             <div>
               <label for="meta_aircraft" class="block text-[10px] font-bold text-slate-500 mb-0.5">機型 / 機號</label>
@@ -344,13 +355,13 @@
               </div>
             </div>
 
-            <!-- Compact External Legend Strip -->
+            <!-- Compact External Legend Strip (Updated: Ideal solid line, Correction Angle dashed line) -->
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-bold text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200/70 mb-2">
               <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span> V₁ 基線</span>
               <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-purple-600 inline-block"></span> V₂ 試重</span>
               <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 bg-orange-600 inline-block"></span> Vector (1→2)</span>
-              <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 border-t-2 border-dashed border-emerald-600 inline-block"></span> Ideal (1→0)</span>
-              <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 border-t-2 border-teal-600 inline-block"></span> Correction Angle</span>
+              <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 bg-emerald-600 inline-block"></span> Ideal (1→0)</span>
+              <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 border-t-2 border-dashed border-teal-600 inline-block"></span> Correction Angle</span>
               <span class="inline-flex items-center gap-1 text-fuchsia-700"><span class="w-2.5 h-2.5 rounded-full bg-fuchsia-500 inline-block"></span> 建議修正量</span>
             </div>
 
@@ -479,12 +490,29 @@
   <!-- ======================================================================= -->
   <div class="print-only bg-white text-slate-900 max-w-[794px] mx-auto select-none">
 
-    <!-- 1. Aerospace Engineering Header Banner -->
+    <!-- 1. Aerospace Engineering Header Banner with Hand-Drawn 2-Blade Helicopter Sketch Icon -->
     <div class="bg-slate-900 text-white px-4 py-2.5 rounded-t-lg flex items-center justify-between border-b-2 border-sky-500">
-      <div class="flex items-center gap-2.5">
-        <div class="w-7 h-7 rounded bg-sky-500/20 border border-sky-400/50 flex items-center justify-center text-sky-300 font-mono font-black text-xs">
-          2B
+      <div class="flex items-center gap-3">
+        <!-- Hand-Drawn Style 2-Blade Helicopter Emblem (Replaces "2B") -->
+        <div class="w-10 h-9 rounded-md bg-slate-800/90 border border-sky-400/50 flex items-center justify-center shrink-0">
+          <svg viewBox="0 0 64 46" class="w-9 h-8" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Hand-drawn 2-Blade Main Rotor Sweep -->
+            <path d="M 5 11.5 Q 19 9.5 33 10.5 Q 47 11.5 59 9.8" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" />
+            <path d="M 8 13.5 Q 21 12.2 33 12.6 Q 45 13.0 56 11.8" stroke="#bae6fd" stroke-width="0.9" stroke-linecap="round" stroke-dasharray="6 3" />
+            <!-- Rotor Hub & Mast -->
+            <path d="M 30.5 10.5 L 35.5 10.5 M 33 10.5 L 33 16.5" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" />
+            <!-- Hand-drawn Fuselage Bubble & Tail Boom -->
+            <path d="M 19 23.5 C 19.2 18.2 24.5 16.2 31.5 16.4 C 37.5 16.6 41.2 19.2 42.5 22.2 L 56.5 21.2 L 58.2 17.5 L 59.5 22.5 L 57.5 26.2 L 56.2 23.6 L 41.8 25.8 C 39.2 29.5 34.5 31.2 27.5 31.0 C 21.2 30.8 18.8 27.8 19 23.5 Z" stroke="#f8fafc" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+            <!-- Sketchy Cockpit Windshield -->
+            <path d="M 21.5 23.8 C 21.8 20.2 25.0 18.5 29.2 18.6 L 29.0 24.4 C 25.5 24.6 22.8 24.4 21.5 23.8 Z" stroke="#38bdf8" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
+            <!-- Tail Rotor Circle -->
+            <circle cx="58.2" cy="22.0" r="3.4" stroke="#38bdf8" stroke-width="1.15" stroke-dasharray="2.5 1.8" />
+            <!-- Hand-drawn Landing Skids & Struts -->
+            <path d="M 24.5 30.8 L 23.2 36.2 M 34.8 30.6 L 35.8 36.2" stroke="#f8fafc" stroke-width="1.5" stroke-linecap="round" />
+            <path d="M 16.5 34.6 Q 18.2 36.5 21.5 36.5 L 40.5 36.3 Q 42.5 36.2 43.5 35.2" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
         </div>
+
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-[15px] font-black tracking-wider leading-none">AIRVIB® MAIN ROTOR DYNAMIC BALANCING REPORT</h1>
@@ -493,7 +521,7 @@
           <p class="text-[9.5px] text-slate-300 mt-1 tracking-wide">2-Blade Main Rotor Track &amp; Balance Worksheet / Protractor Azimuth &amp; Vector Analysis</p>
         </div>
       </div>
-      <div class="text-right font-mono">
+      <div class="text-right font-mono shrink-0">
         <div class="text-[9px] text-slate-400 uppercase tracking-widest">DOC FORM</div>
         <div class="text-[11px] font-extrabold text-white">MRB-2B-A4</div>
       </div>
@@ -515,7 +543,7 @@
       </div>
       <div class="px-2.5 py-1.5">
         <span class="block text-[8.5px] font-bold text-slate-500 uppercase">Airworthiness Limit</span>
-        <span id="prt_status_pill" class="font-mono font-extrabold text-emerald-700 text-[11px]">≤ 0.10 IPS</span>
+        <span id="prt_status_pill" class="font-mono font-extrabold text-emerald-700 text-[10px] whitespace-nowrap">≤ 0.10 IPS</span>
       </div>
     </div>
 
@@ -547,8 +575,8 @@
           <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-600 inline-block"></span>V₁ 基線</span>
           <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-purple-600 inline-block"></span>V₂ 試重</span>
           <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 bg-orange-600 inline-block"></span>Vector(1→2)</span>
-          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 border-t border-dashed border-emerald-600 inline-block"></span>Ideal(1→0)</span>
-          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 border-t border-teal-600 inline-block"></span>Corr. Angle</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 bg-emerald-600 inline-block"></span>Ideal(1→0)</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-0.5 border-t border-dashed border-teal-600 inline-block"></span>Corr. Angle</span>
         </div>
         <div id="prt_polar_slot" class="w-full h-[275px] flex items-center justify-center p-1 bg-white"></div>
       </div>
@@ -1664,18 +1692,21 @@
         const s = state.solution;
         activeSegments.push([p1.x, p1.y, p2.x, p2.y]);
 
+        // 1. Ideal Balance Line (Point 1 -> Center O): SOLID GREEN ARROW (實線箭頭)
         const endIdeal = trimLineEnd(p1.x, p1.y, cx, cy, 4.5);
         vp.appendChild(el('line', {
           x1: p1.x, y1: p1.y, x2: endIdeal.x, y2: endIdeal.y,
-          stroke: PALETTE.idealGreen, 'stroke-width': '2.3', 'stroke-dasharray': '5 3.5', 'marker-end': 'url(#arrGreen)'
+          stroke: PALETTE.idealGreen, 'stroke-width': '2.4', 'marker-end': 'url(#arrGreen)'
         }));
 
+        // 2. Vector Arrow (Point 1 -> Point 2)
         const endMove = trimLineEnd(p1.x, p1.y, p2.x, p2.y, 4.5);
         vp.appendChild(el('line', {
           x1: p1.x, y1: p1.y, x2: endMove.x, y2: endMove.y,
           stroke: PALETTE.moveOrange, 'stroke-width': '2.4', 'marker-end': 'url(#arrOrange)'
         }));
 
+        // 3. Correction Angle Sector & Progressive Marching Dashed Curved Arrow (漸進式虛線箭頭動畫)
         const angMoveRad = Math.atan2(p2.y - p1.y, p2.x - p1.x);
         const shiftRad = s.signedShiftDeg * Math.PI / 180;
         const angIdealExactRad = angMoveRad + shiftRad;
@@ -1704,11 +1735,14 @@
             stroke: 'none'
           }));
 
+          // Progressive marching dashed arrow along sweep direction
           vp.appendChild(el('path', {
             d: `M ${sx} ${sy} A ${arcR} ${arcR} 0 ${largeArcFlag} ${sweepFlag} ${exArrow} ${eyArrow}`,
             fill: 'none',
             stroke: PALETTE.corrTeal,
-            'stroke-width': '2.1',
+            'stroke-width': '2.2',
+            'stroke-dasharray': '4.5 3.5',
+            class: 'svg-dash-flow',
             'marker-end': 'url(#arrTeal)'
           }));
         }
@@ -1958,14 +1992,14 @@
       if (latestIps !== null) {
         if (latestIps <= 0.10) {
           statusPill.textContent = `PASS (${latestIps.toFixed(2)} ≤ 0.10 IPS)`;
-          statusPill.className = 'font-mono font-extrabold text-emerald-700 text-[11px]';
+          statusPill.className = 'font-mono font-extrabold text-emerald-700 text-[10px] whitespace-nowrap';
         } else {
           statusPill.textContent = `ACTION REQ. (${latestIps.toFixed(2)} > 0.10 IPS)`;
-          statusPill.className = 'font-mono font-extrabold text-amber-700 text-[11px]';
+          statusPill.className = 'font-mono font-extrabold text-amber-700 text-[10px] whitespace-nowrap';
         }
       } else {
         statusPill.textContent = '≤ 0.10 IPS';
-        statusPill.className = 'font-mono font-extrabold text-emerald-700 text-[11px]';
+        statusPill.className = 'font-mono font-extrabold text-emerald-700 text-[10px] whitespace-nowrap';
       }
 
       if (state.solution) {
